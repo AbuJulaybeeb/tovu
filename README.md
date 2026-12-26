@@ -17,9 +17,9 @@
     <a href="#the-problem">The Problem</a> •
     <a href="#how-tovu-works">How It Works</a> •
     <a href="#system-architecture">Architecture</a> •
-    <a href="#deterministic-verdict-engine">Verdict Engine</a> •
+    <a href="#repository-layout">Repository Layout</a> •
     <a href="#getting-started">Getting Started</a> •
-    <a href="./CONTRIBUTING.md">Team &amp; Task Split</a>
+    <a href="#team">Team</a>
   </p>
 </div>
 
@@ -81,6 +81,7 @@ flowchart LR
 ```
 
 For full details on the state machine, Fly.io Sprites isolation primitives, SQLite schema, and threat model, see:
+
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 - [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md)
 
@@ -128,18 +129,21 @@ Designed for real maintainer utility *and* the **Hack-mas Ugliest Sweater Award*
 ## Getting Started
 
 ### Prerequisites
+
 - **Node.js ≥ 24.0.0** (required by the official `@fly/sprites` SDK)
 - **Fly.io CLI (`flyctl`)** with `fly sprites` support
 - A Fly.io account & organization (team org: `jibril-raji-qasim`)
 - Configured **Sprites Connectors** in your Fly.io dashboard (no raw API keys stored in the repo or Runner Sprite)
 
 ### 1. Clone the Repository
+
 ```bash
 git clone https://github.com/AbuJulaybeeb/tovu.git
 cd tovu
 ```
 
 ### 2. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
+
 - **Live Coordinator API (Fly Machines):** https://tovu-coordinator-api.fly.dev/ (`GET /health`)
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
 - **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`, clean baseline checkpoint `v1`)
@@ -157,21 +161,100 @@ cd backend && npm test
 ```
 
 ### 3. Branch Setup for Contributors
+
 ```bash
 git checkout <your-branch>   # ajdev | bami | jem | kb
 ```
-See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full 4-person role split, task dependency matrix, and Day 1–6 execution schedule.
 
 ---
 
-## Team & Responsibilities
+## Repository Layout
 
-| Builder | Handle | Branch | Role |
-| :--- | :--- | :--- | :--- |
-| **AbuJulaybeeb (`ajdev`)** | [@AbuJulaybeeb](https://github.com/AbuJulaybeeb) | `ajdev` | Project Lead, Fly.io Sprites Infrastructure & Backend Lead |
-| **Ibrahim Bamidele S. (`bami`)** | [@bamiebot-maker](https://github.com/bamiebot-maker) | `bami` | Backend, AI Intelligence, Verdict Engine & Connectors Engineer |
-| **Jemimah Ekong (`jem`)** | [@JemimahEkong](https://github.com/JemimahEkong) | `jem` | Frontend Engineer — 1998 Holiday Desktop OS, Investigation Centre & Live Terminal |
-| **Abdulkabir Yahaya (`kb`)** | [@AIRA-STACK](https://github.com/AIRA-STACK) | `kb` | Frontend Engineer — Evidence Viewer, Security Centre, Evidence Vault & QA/Demo |
+Planned and active folder ownership across the repository so all four builders can ship in parallel without merge conflicts:
+
+```text
+tovu/
+├── assets/
+│   └── tovu-crest.png                TOVU heraldic crest logo
+├── backend/                          Coordinator API & Intelligence Engine   (ajdev & bami)
+│   ├── src/
+│   │   ├── server.js                 REST & SSE Coordinator server           (ajdev)
+│   │   ├── verdict.js                Deterministic 3-run verdict engine      (ajdev & bami)
+│   │   ├── runner/                   @fly/sprites lifecycle & isolation      (ajdev)
+│   │   ├── db/                       SQLite store & SSE event broker         (bami)
+│   │   ├── github/                   GitHub issue reader                     (bami)
+│   │   ├── security/                 Prompt-injection & content inspector    (bami)
+│   │   ├── ai/                       JS test generator & reply drafter       (bami)
+│   │   └── connectors/               Box Vault & Pinecone duplicate memory   (bami)
+│   └── test/                         Node.js Test Runner unit & API tests    (ajdev & bami)
+├── frontend/                         1998 Holiday Desktop OS (Next.js)       (jem & kb)
+│   ├── components/
+│   │   ├── desktop/                  Window shell, taskbar, clock & mascot   (jem)
+│   │   ├── investigation/            Issue URL input & progress stepper      (jem)
+│   │   ├── terminal/                 Live SSE terminal (plain-text safe)     (jem)
+│   │   ├── evidence/                 Verdict cards & version comparison      (kb)
+│   │   ├── security/                 Security Centre & human approval UI     (kb)
+│   │   └── vault/                    History, Box export & reply copy        (kb)
+│   └── lib/                          Locked API client & Day-1 mock data     (jem & kb)
+├── fixtures/                         Controlled JS bug & security fixtures   (bami & kb)
+├── docs/
+│   ├── ARCHITECTURE.md               Two-Sprite isolation & threat model
+│   └── API_CONTRACT.md               Locked REST/SSE schemas & mock spec
+├── .github/workflows/fly-deploy.yml  Auto-deploy to Fly.io on push to main
+├── Dockerfile & fly.toml             Coordinator Fly Machines config         (ajdev)
+└── CONTRIBUTING.md                   Role split, branches & dependencies
+```
+
+---
+
+## Team
+
+Built for **Fly.io Hack-mas 2026** by four engineers shipping together.
+
+<table>
+  <tr>
+    <td align="center" width="180">
+      <a href="https://github.com/AbuJulaybeeb">
+        <img src="https://avatars.githubusercontent.com/u/178188157?v=4&s=100" width="84" height="84" alt="Jibril Raji Qasim" /><br />
+        <sub><b>Jibril Raji Qasim</b></sub>
+      </a><br />
+      <sub><code>ajdev</code></sub><br />
+      <sub>Lead · Fly.io Sprites &amp; Backend</sub>
+    </td>
+    <td align="center" width="180">
+      <a href="https://github.com/bamiebot-maker">
+        <img src="https://avatars.githubusercontent.com/u/238790935?v=4&s=100" width="84" height="84" alt="Ibrahim Bamidele. S" /><br />
+        <sub><b>Ibrahim Bamidele. S</b></sub>
+      </a><br />
+      <sub><code>bami</code></sub><br />
+      <sub>Backend, AI Engine &amp; Connectors</sub>
+    </td>
+    <td align="center" width="180">
+      <a href="https://github.com/JemimahEkong">
+        <img src="https://avatars.githubusercontent.com/u/183076478?v=4&s=100" width="84" height="84" alt="Jemimah Ekong" /><br />
+        <sub><b>Jemimah Ekong</b></sub>
+      </a><br />
+      <sub><code>jem</code></sub><br />
+      <sub>Frontend · 1998 OS &amp; Live Terminal</sub>
+    </td>
+    <td align="center" width="180">
+      <a href="https://github.com/AIRA-STACK">
+        <img src="https://avatars.githubusercontent.com/u/184530510?v=4&s=100" width="84" height="84" alt="Abdulkabir Yahaya" /><br />
+        <sub><b>Abdulkabir Yahaya</b></sub>
+      </a><br />
+      <sub><code>kb</code></sub><br />
+      <sub>Frontend · Evidence, Security &amp; Vault</sub>
+    </td>
+  </tr>
+</table>
+
+Who owns which folder, which branch each person starts on, and who is waiting on whom: [`CONTRIBUTING.md`](./CONTRIBUTING.md).
+
+## How We Work
+
+- `main` is what we submit and auto-deploy to Fly.io. Every change reaches it through a reviewed Pull Request.
+- `ajdev`, `bami`, `jem`, and `kb` are each builder's dedicated working branch — pushing to feature branches never breaks the live deployment.
+- Backend and frontend build in parallel against the locked [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) and explicit dependency gates in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 ---
 
@@ -197,4 +280,3 @@ TOVU significantly reduces local execution and credential-exposure risk through 
 ## License
 
 Licensed under the [MIT License](./LICENSE).
-
