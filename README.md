@@ -139,18 +139,21 @@ git clone https://github.com/AbuJulaybeeb/tovu.git
 cd tovu
 ```
 
-### 2. Fly.io Sprites Setup (Infrastructure Lead)
+### 2. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
+- **Live Coordinator API (Fly Machines):** https://tovu-coordinator-api.fly.dev/ (`GET /health`)
+- **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
+- **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`, clean baseline checkpoint `v1`)
+
 ```bash
 # Authenticate Fly CLI
 fly auth login
 
-# Provision Coordinator and Clean Runner Sprites in the org
-fly sprites create -o jibril-raji-qasim --skip-console tovu-coordinator
-fly sprites create -o jibril-raji-qasim --skip-console tovu-runner-base
+# Inspect provisioned Sprites & Runner clean checkpoint
+fly sprites list -o jibril-raji-qasim
+fly sprites checkpoint list -o jibril-raji-qasim -s tovu-runner-base
 
-# Snapshot a verified clean baseline checkpoint on the Runner
-fly sprites use -o jibril-raji-qasim tovu-runner-base
-fly sprites checkpoint create --comment "verified-clean-baseline"
+# Run Coordinator API tests locally (requires Node.js >= 24)
+cd backend && npm test
 ```
 
 ### 3. Branch Setup for Contributors
@@ -168,7 +171,7 @@ See [`CONTRIBUTING.md`](./CONTRIBUTING.md) for the full 4-person role split, tas
 | **AbuJulaybeeb (`ajdev`)** | [@AbuJulaybeeb](https://github.com/AbuJulaybeeb) | `ajdev` | Project Lead, Fly.io Sprites Infrastructure & Backend Lead |
 | **Ibrahim Bamidele S. (`bami`)** | [@bamiebot-maker](https://github.com/bamiebot-maker) | `bami` | Backend, AI Intelligence, Verdict Engine & Connectors Engineer |
 | **Jemimah Ekong (`jem`)** | [@JemimahEkong](https://github.com/JemimahEkong) | `jem` | Frontend Engineer — 1998 Holiday Desktop OS, Investigation Centre & Live Terminal |
-| **Kabir Yahaya (`kb`)** | *Pending handle* | `kb` | Frontend Engineer — Evidence Viewer, Security Centre, Evidence Vault & QA/Demo |
+| **Abdulkabir Yahaya (`kb`)** | [@AIRA-STACK](https://github.com/AIRA-STACK) | `kb` | Frontend Engineer — Evidence Viewer, Security Centre, Evidence Vault & QA/Demo |
 
 ---
 
@@ -194,3 +197,4 @@ TOVU significantly reduces local execution and credential-exposure risk through 
 ## License
 
 Licensed under the [MIT License](./LICENSE).
+

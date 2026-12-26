@@ -1,0 +1,11 @@
+.git/
+.github/
+assets/
+docs/
+node_modules/
+*.md
+LICENSE
+.env*
+*.db
+*.sqlite*
+

@@ -14,7 +14,7 @@ Each team member works on a dedicated branch off `main` and opens focused Pull R
 | **AbuJulaybeeb (`ajdev`)** | [@AbuJulaybeeb](https://github.com/AbuJulaybeeb) | `ajdev` | **Project Lead, Fly.io Sprites Infrastructure & Backend Lead** — Fly.io org (`jibril-raji-qasim`), Coordinator & Runner Sprites, Checkpoints/Restores, Egress Policies, Connector Gateway, Backend Architecture, API Server & Job Orchestrator |
 | **Ibrahim Bamidele S. (`bami`)** | [@bamiebot-maker](https://github.com/bamiebot-maker) | `bami` | **Backend, AI Intelligence & Connectors Engineer** — GitHub Issue Reader, Prompt-Injection / Suspicious-Content Inspector, AI Test Generator, Deterministic Verdict Engine, SQLite Store, SSE Event Bus, Box & Pinecone Connectors |
 | **Jemimah Ekong (`jem`)** | [@JemimahEkong](https://github.com/JemimahEkong) | `jem` | **Frontend Engineer (Desktop OS Shell & Core Investigation Flow)** — Next.js App Setup, 1998 Holiday Desktop OS (Window Manager, Taskbar, Clock, Icons, Wallpaper, Animated Ugly-Sweater Mascot), Investigation Centre, Live SSE Terminal |
-| **Kabir Yahaya (`kb`)** | *Pending GitHub handle* (`kabiryahaya45@gmail.com`) | `kb` | **Frontend Engineer (Evidence, Security, Vault & QA/Demo Polish)** — Evidence Viewer, Version Comparison UI, Security Centre & Human Approval Flow, Evidence Vault (History, Export, Box Trigger, Copyable Reply), E2E QA Fixtures & Responsive Polish |
+| **Abdulkabir Yahaya (`kb`)** | [@AIRA-STACK](https://github.com/AIRA-STACK) | `kb` | **Frontend Engineer (Evidence, Security, Vault & QA/Demo Polish)** — Evidence Viewer, Version Comparison UI, Security Centre & Human Approval Flow, Evidence Vault (History, Export, Box Trigger, Copyable Reply), E2E QA Fixtures & Responsive Polish |
 
 > **Golden Rule:** Read [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) before writing code. All frontend and backend integrations must strictly follow the locked contract.
 
@@ -73,7 +73,7 @@ Every task below is explicitly tagged with one of three dependency states so nob
 
 ---
 
-### Track D — `kb` (`kabiryahaya45@gmail.com`) · Branch: `kb`
+### Track D — `kb` (`@AIRA-STACK`) · Branch: `kb`
 **Scope:** Frontend Engineer — Evidence Viewer, Security Centre, Evidence Vault & E2E Validation / Demo Polish
 
 | ID | Task | Target | Dependency | Depends On / Blocks Whom | Definition of Done |
@@ -165,3 +165,4 @@ flowchart LR
 - **NEVER render execution output as HTML:** Always render `stdout`, `stderr`, issue bodies, and stack traces as plain text.
 - **NEVER allow the AI to override deterministic verdicts** or automatically comment on / close GitHub issues.
 - **Never fake test results:** Every PR must state the exact commands executed and honest outcomes.
+
