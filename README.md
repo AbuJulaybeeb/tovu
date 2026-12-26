@@ -7,10 +7,10 @@
 
   <p>
     <a href="https://fly.io"><img src="https://img.shields.io/badge/Fly.io-Hack--mas%202026-14532D?style=for-the-badge" alt="Fly.io Hack-mas 2026" /></a>
+    <a href="https://tovu-coordinator-api.fly.dev/"><img src="https://img.shields.io/badge/Live%20Demo-Fly.io-1B5E20?style=for-the-badge" alt="Live Demo on Fly.io" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-EAB308?style=for-the-badge" alt="MIT License" /></a>
-    <img src="https://img.shields.io/badge/Node.js-%E2%89%A5%2024.0.0-1B5E20?style=for-the-badge" alt="Node.js 24+" />
-    <img src="https://img.shields.io/badge/Runtime-Fly.io%20Sprites-B91C1C?style=for-the-badge" alt="Fly.io Sprites" />
-    <img src="https://img.shields.io/badge/UI-1998%20Holiday%20Desktop%20OS-0F172A?style=for-the-badge" alt="1998 Holiday Desktop OS" />
+    <img src="https://img.shields.io/badge/TypeScript-React%2019%20%2B%20Node%2024-B91C1C?style=for-the-badge" alt="TypeScript React 19 + Node 24" />
+    <img src="https://img.shields.io/badge/Runtime-Fly.io%20Sprites-0F172A?style=for-the-badge" alt="Fly.io Sprites" />
   </p>
 
   <p>
@@ -29,7 +29,7 @@
 
 **TOVU** is a security-first AI bug investigation agent built for open-source maintainers during **Fly.io Hack-mas 2026** (December 26, 2026 – January 1, 2027).
 
-Maintainers paste a GitHub issue URL. TOVU parses the report, screens it for prompt injection and unsafe instructions, generates a minimal JavaScript reproduction test, executes it inside a **hardware-isolated, credential-free Fly.io Runner Sprite** across both the reported and latest package versions, and delivers a **deterministic verdict backed by real execution evidence** — wrapped inside an unforgettable **1998 Holiday Desktop OS**.
+Maintainers paste a GitHub issue URL. TOVU parses the report, screens it for prompt injection and unsafe instructions, downloads the target npm tarballs on the Coordinator, generates a minimal JavaScript reproduction test, executes it inside an **air-gapped, credential-free Fly.io Runner Sprite** across both the reported and latest package versions (3 clean runs each), and delivers a **deterministic verdict backed by real execution evidence** — accessible through both a **Modern Workspace** and a nostalgic **1998 Holiday Desktop OS** mode.
 
 > **TOVU is not another AI code reviewer.** It investigates, executes in isolation, verifies deterministically, cleans up its sandbox, and hands the maintainer actionable evidence.
 
@@ -48,42 +48,43 @@ Open-source maintainers face a growing triage crisis:
 
 ## How TOVU Works
 
-TOVU combines two tightly integrated engines into one controlled investigation pipeline:
+TOVU combines two tightly integrated engines into one controlled split-trust investigation pipeline:
 
 | Stage | What Happens | Security Guarantee |
 | :--- | :--- | :--- |
-| **1. Submit Issue** | Maintainer pastes a GitHub issue URL into the Investigation Centre. | Read-only GitHub ingestion; TOVU **never** auto-comments or closes issues. |
-| **2. Security Inspection** | Pre-execution scanner inspects issue text, snippets, and supported attachments. | All issue content is treated as untrusted data; suspicious reports halt in `NEEDS_REVIEW` for human approval. |
-| **3. Test Generation** | Pluggable AI model converts reported steps into a minimal `node:assert/strict` test. | AI has zero direct execution or privileged external authority. |
-| **4. Isolated Execution** | Approved test runs inside a clean **Fly.io Runner Sprite** (3 clean runs on `reportedVersion` + 3 clean runs on `latestVersion`). | Runner has **zero third-party credentials**, **zero Sprites Connectors**, host-enforced egress rules, and hard timeout/memory/log caps. |
-| **5. Deterministic Verdict** | Application logic evaluates all runs strictly via deterministic rules (`REPRODUCED`, `NOT_REPRODUCED`, `UNCLEAR`). | AI explains evidence and drafts replies, but **never invents the verdict**. |
-| **6. Evidence & Cleanup** | Plain-text logs, version comparison, duplicate hints, and draft reply are delivered; Runner Sprite is destroyed or restored to a clean checkpoint (~300ms). | Independent `cleanupStatus` confirmation guarantees zero residual state between investigations. |
+| **1. Submit Issue** | Maintainer pastes a GitHub issue URL (`POST /api/investigations`). | Read-only GitHub ingestion; TOVU **never** auto-comments or closes issues. |
+| **2. Security Inspection** | `coordinator/security.ts` scans issue text, comments, and generated scripts across 6 threat rule families (`PI`, `SH`, `NET`, `OBF`, `FS`). | All issue content is treated as untrusted data; suspicious reports halt in `NEEDS_REVIEW` for explicit human `approve` or `quarantine`. |
+| **3. Tarball Prep & Test Gen** | `coordinator/analyzer.ts` generates a minimal JS test and `connectors/npm.ts` downloads npm tarballs on the Coordinator. | AI has zero direct execution authority; downloading packages on the Coordinator lets the Runner stay **100% offline**. |
+| **4. Isolated Execution** | Approved test runs inside `tovu-runner-base` (3 clean runs on `reportedVersion` + 3 clean runs on `latestVersion`). | Runner has **zero third-party credentials**, **zero Sprites Connectors**, host-enforced egress lockdown + `net-guard.cjs`, and strict timeout/output caps. |
+| **5. Deterministic Verdict** | `coordinator/verdict.ts` evaluates all runs strictly via deterministic rules (`REPRODUCED`, `NOT_REPRODUCED`, `UNCLEAR`). | AI explains evidence and drafts replies, but **never invents the verdict**. |
+| **6. Evidence & Cleanup** | Plain-text logs, version comparison, Pinecone duplicate hints, Box export, and draft reply are delivered; Runner restores clean checkpoint `v1` (~300ms). | Independent `cleanupStatus` (`CONFIRMED` | `FAILED`) guarantees zero residual state between investigations. |
 
 ---
 
 ## System Architecture
 
-TOVU strictly separates its **Persistent Coordinator Sprite** (intelligence & orchestration) from its **Isolated Runner Sprite** (untrusted code execution), using **Fly.io Sprites Connectors** so raw third-party credentials never touch any microVM disk.
+TOVU strictly separates its **Persistent Coordinator Sprite (`tovu-coordinator`)** from its **Isolated Runner Sprite (`tovu-runner-base`)**, using **Fly.io Sprites Connectors** so raw third-party credentials never touch any microVM disk.
 
 ```mermaid
 flowchart LR
-    UI["1998 Holiday Desktop OS\n(Next.js + Tailwind + SSE)"] <-->|"HTTPS / SSE"| COORD
+    UI["TOVU Dual-Mode Frontend (web/)\n1998 Holiday Desktop OS ↔ Modern Workspace\n(Vite + React 19 + Tailwind v4 + SSE)"] <-->|"HTTPS / SSE"| COORD
 
-    subgraph COORD["Persistent Coordinator Sprite"]
-        API["Node.js Orchestrator + SQLite"]
-        SEC["Security Inspector"]
+    subgraph COORD["Persistent Coordinator Sprite (tovu-coordinator)"]
+        API["Express 5 + node:sqlite (WAL)"]
+        SEC["Security Inspector (6 Rule Groups)"]
         VER["Deterministic Verdict Engine"]
     end
 
     COORD -->|"Sprites Connector Gateway\n(Org-Level Secrets Only)"| CONN["Connectors\nAI Model | GitHub | Pinecone | Box"]
-    COORD -->|"Approved Test Job\n(@fly/sprites)"| RUN["Isolated Runner Sprite\n(Zero Keys • Egress Locked • Clean Checkpoints)"]
+    COORD -->|"Approved Job + Base64 Tarballs\n(RUNNER_URL/run)"| RUN["Isolated Runner Sprite (tovu-runner-base)\n(Zero Keys • Air-Gapped • Checkpoint v1)"]
     RUN -->|"Bounded Plain-Text Evidence\n+ Cleanup Confirmation"| COORD
 ```
 
-For full details on the state machine, Fly.io Sprites isolation primitives, SQLite schema, and threat model, see:
+For full architecture details, state machine diagrams, and the canonical v2 REST/SSE contract, see:
 
 - [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md)
 - [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md)
+- [`shared/types.ts`](./shared/types.ts)
 
 ---
 
@@ -93,7 +94,7 @@ Verdicts are computed independently for both the **reported version** and the **
 
 | Verdict | Strict Rule |
 | :--- | :--- |
-| **`REPRODUCED`** | All 3 runs are valid **and** trigger the reported failure. |
+| **`REPRODUCED`** | All 3 runs are valid **and** trigger the reported failure signature. |
 | **`NOT_REPRODUCED`** | All 3 runs are valid, complete the reported steps, **and** do not trigger the reported failure. *(Note: `NOT_REPRODUCED` never implies the report is fake or invalid.)* |
 | **`UNCLEAR`** | Missing info, setup error, flaky/disagreeing runs, or an unrelated error. |
 
@@ -101,16 +102,12 @@ If a bug reproduces on the reported version (`REPRODUCED`) but **not** on the la
 
 ---
 
-## 1998 Holiday Desktop OS
+## Dual-Mode Product Experience
 
-Designed for real maintainer utility *and* the **Hack-mas Ugliest Sweater Award**, TOVU's browser interface brings classic 1998 desktop nostalgia without sacrificing developer ergonomics:
+TOVU delivers practical maintainer ergonomics alongside a memorable hackathon identity:
 
-- **Tovu Desktop:** Holiday wallpaper, draggable retro windows, desktop app icons, classic taskbar + live system clock, and an animated **ugly-sweater mascot** that reacts to investigation states.
-- **Investigation Centre:** GitHub issue URL input, repository card, live pipeline stepper, and security inspection badge.
-- **Live Terminal:** Real-time Server-Sent Events (SSE) stream of Sprite provisioning, test runs (`1/3..3/3`), and cleanup confirmation (strictly escaped plain text).
-- **Evidence Viewer:** Deterministic verdict banner, side-by-side version comparison, generated test inspector, bounded logs, and Pinecone duplicate suggestions.
-- **Security Centre:** Prompt-injection alerts, human-in-the-loop Approve/Reject controls (`NEEDS_REVIEW`), runner isolation status, and cleanup history.
-- **Evidence Vault:** Past investigations, downloadable Markdown/JSON reports, one-click **Box Connector** export, and copyable maintainer reply drafts.
+- **1998 Holiday Desktop OS *(Theme A — Targeting the Ugliest Sweater Award)*:** Toggleable retro desktop shell featuring Christmas wallpaper, draggable beveled windows, desktop app icons (Investigation Centre, Live Terminal, Evidence Viewer, Security Centre, Evidence Vault), classic taskbar with system clock, and an animated **ugly-sweater mascot** that reacts to live investigation states.
+- **Modern Curve Workspace *(Live Now)*:** Sleek dark/light triage interface with live SSE telemetry, split-trust isolation gauges, 3×/3× version comparison, human `approve`/`quarantine` review gates, Box export, and copyable maintainer replies.
 
 ---
 
@@ -118,11 +115,11 @@ Designed for real maintainer utility *and* the **Hack-mas Ugliest Sweater Award*
 
 | Layer | Technology |
 | :--- | :--- |
-| **Frontend** | Next.js, React, JavaScript, Tailwind CSS + custom retro 1998 UI |
-| **Backend & Orchestration** | Node.js (≥ 24.0.0), SQLite, Server-Sent Events (SSE) |
-| **Sandbox Infrastructure** | Fly.io Sprites (`@fly/sprites` SDK, Checkpoints/Restores, Host-Enforced Egress Policies) |
-| **Secure Integrations** | Fly.io Sprites Connectors — Pluggable AI Model Connector, GitHub API, **Pinecone** (duplicate memory), **Box** (evidence vault) |
-| **Test Execution** | Node.js Built-in Test Runner (`node --test`) |
+| **Frontend** | Vite 6, React 19, TypeScript, Tailwind CSS v4, Lucide Icons |
+| **Coordinator Backend** | Node.js (≥ 24.0.0), Express 5, Built-in `node:sqlite` (WAL), Zod, Server-Sent Events (SSE) |
+| **Sandbox Infrastructure** | Fly.io Sprites (`tovu-coordinator` & `tovu-runner-base`, checkpoint `v1`), pure-Node USTAR extractor, `runner/net-guard.cjs`, Fly Machines (`tovu-coordinator-api`) |
+| **Secure Integrations** | Fly.io Sprites Connectors — Pluggable AI Model, GitHub API, **Pinecone** (duplicate memory), **Box** (evidence vault) |
+| **Testing & Quality** | Vitest (`npm test`), TypeScript strict check (`npm run lint`) |
 
 ---
 
@@ -130,78 +127,84 @@ Designed for real maintainer utility *and* the **Hack-mas Ugliest Sweater Award*
 
 ### Prerequisites
 
-- **Node.js ≥ 24.0.0** (required by the official `@fly/sprites` SDK)
+- **Node.js ≥ 24.0.0** (provides native `node:sqlite` and satisfies `@fly/sprites`)
 - **Fly.io CLI (`flyctl`)** with `fly sprites` support
 - A Fly.io account & organization (team org: `jibril-raji-qasim`)
-- Configured **Sprites Connectors** in your Fly.io dashboard (no raw API keys stored in the repo or Runner Sprite)
 
-### 1. Clone the Repository
+### 1. Local Development
 
 ```bash
 git clone https://github.com/AbuJulaybeeb/tovu.git
 cd tovu
+npm install
+cp .env.example .env    # local dev only; on Sprites, Connectors hold credentials
+npm run dev             # runs Runner (:4200), Coordinator (:4100), and Vite Web (:5173)
 ```
 
-### 2. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
+### 2. Verify Quality & Build
 
-- **Live Coordinator API (Fly Machines):** https://tovu-coordinator-api.fly.dev/ (`GET /health`)
+```bash
+npm run lint            # TypeScript type-check (tsc --noEmit)
+npm test                # Vitest unit & sandbox isolation suite
+npm run build           # Production Vite bundle (dist/web)
+```
+
+### 3. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
+
+- **Live Web & Coordinator App (Fly Machines):** https://tovu-coordinator-api.fly.dev/ (`GET /health`, `GET /api/health`)
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
 - **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`, clean baseline checkpoint `v1`)
 
 ```bash
-# Authenticate Fly CLI
 fly auth login
-
-# Inspect provisioned Sprites & Runner clean checkpoint
 fly sprites list -o jibril-raji-qasim
 fly sprites checkpoint list -o jibril-raji-qasim -s tovu-runner-base
-
-# Run Coordinator API tests locally (requires Node.js >= 24)
-cd backend && npm test
-```
-
-### 3. Branch Setup for Contributors
-
-```bash
-git checkout <your-branch>   # ajdev | bami | jem | kb
 ```
 
 ---
 
 ## Repository Layout
 
-Planned and active folder ownership across the repository so all four builders can ship in parallel without merge conflicts:
-
 ```text
 tovu/
 ├── assets/
 │   └── tovu-crest.png                TOVU heraldic crest logo
-├── backend/                          Coordinator API & Intelligence Engine   (ajdev & bami)
-│   ├── src/
-│   │   ├── server.js                 REST & SSE Coordinator server           (ajdev)
-│   │   ├── verdict.js                Deterministic 3-run verdict engine      (ajdev & bami)
-│   │   ├── runner/                   @fly/sprites lifecycle & isolation      (ajdev)
-│   │   ├── db/                       SQLite store & SSE event broker         (bami)
-│   │   ├── github/                   GitHub issue reader                     (bami)
-│   │   ├── security/                 Prompt-injection & content inspector    (bami)
-│   │   ├── ai/                       JS test generator & reply drafter       (bami)
-│   │   └── connectors/               Box Vault & Pinecone duplicate memory   (bami)
-│   └── test/                         Node.js Test Runner unit & API tests    (ajdev & bami)
-├── frontend/                         1998 Holiday Desktop OS (Next.js)       (jem & kb)
-│   ├── components/
-│   │   ├── desktop/                  Window shell, taskbar, clock & mascot   (jem)
-│   │   ├── investigation/            Issue URL input & progress stepper      (jem)
-│   │   ├── terminal/                 Live SSE terminal (plain-text safe)     (jem)
-│   │   ├── evidence/                 Verdict cards & version comparison      (kb)
-│   │   ├── security/                 Security Centre & human approval UI     (kb)
-│   │   └── vault/                    History, Box export & reply copy        (kb)
-│   └── lib/                          Locked API client & Day-1 mock data     (jem & kb)
-├── fixtures/                         Controlled JS bug & security fixtures   (bami & kb)
+├── coordinator/                      Persistent Coordinator Control Plane    (ajdev & bami)
+│   ├── server.ts                     Express 5 REST, SSE & static web server
+│   ├── orchestrator.ts               Job state machine, SSE bus & runner dispatch
+│   ├── db.ts                         Native node:sqlite (WAL) persistence
+│   ├── security.ts                   Pre-execution prompt-injection & threat scanner
+│   ├── analyzer.ts                   AI issue parser & minimal JS test generator
+│   └── verdict.ts                    Deterministic 3-run verdict & reply builder
+├── runner/                           Isolated Air-Gapped Execution Plane     (ajdev & bami)
+│   ├── server.ts                     Isolated Runner HTTP worker
+│   ├── sandbox.ts                    Pure-Node USTAR unpack + stripped-env runner
+│   └── net-guard.cjs                 In-process outbound network & exfil blocker
+├── connectors/                       Fly.io Sprites Connector Clients        (bami)
+│   ├── github.ts                     Read-only GitHub issue & comment reader
+│   ├── npm.ts                        Coordinator-side npm tarball fetcher
+│   ├── box.ts                        Box Evidence Vault exporter
+│   └── pinecone.ts                   Pinecone semantic duplicate memory
+├── web/                              Dual-Mode React 19 + Tailwind v4 UI     (jem & kb)
+│   ├── App.tsx                       Mode switcher (1998 Holiday OS ↔ Modern)
+│   └── components/
+│       ├── LandingPage.tsx           Product landing & live telemetry hero
+│       ├── CurveWorkspace.tsx        Modern Curve workspace (live now)
+│       └── holiday/                  1998 Holiday Desktop OS windows         (jem & kb)
+│           ├── HolidayDesktop.tsx    Desktop shell, taskbar, clock & mascot  (jem)
+│           ├── InvestigationWindow.tsx Issue submission & progress stepper   (jem)
+│           ├── LiveTerminalWindow.tsx  Real-time plain-text SSE terminal     (jem)
+│           ├── EvidenceWindow.tsx    Verdict banner, 3x matrix & duplicates  (kb)
+│           ├── SecurityWindow.tsx    Threat flags, Approve/Quarantine, audit (kb)
+│           └── VaultWindow.tsx       History, Markdown, Box export & reply   (kb)
+├── shared/types.ts                   Canonical TypeScript API & SSE types
+├── tests/tovu.test.ts                Vitest security, verdict & sandbox tests
+├── fixtures/                         10 curated JS bug & security test cases (bami & kb)
 ├── docs/
 │   ├── ARCHITECTURE.md               Two-Sprite isolation & threat model
-│   └── API_CONTRACT.md               Locked REST/SSE schemas & mock spec
+│   └── API_CONTRACT.md               Locked REST/SSE schemas (v2)
 ├── .github/workflows/fly-deploy.yml  Auto-deploy to Fly.io on push to main
-├── Dockerfile & fly.toml             Coordinator Fly Machines config         (ajdev)
+├── Dockerfile & fly.toml             Production build & Fly Machines config  (ajdev)
 └── CONTRIBUTING.md                   Role split, branches & dependencies
 ```
 
@@ -254,26 +257,13 @@ Who owns which folder, which branch each person starts on, and who is waiting on
 
 - `main` is what we submit and auto-deploy to Fly.io. Every change reaches it through a reviewed Pull Request.
 - `ajdev`, `bami`, `jem`, and `kb` are each builder's dedicated working branch — pushing to feature branches never breaks the live deployment.
-- Backend and frontend build in parallel against the locked [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) and explicit dependency gates in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
-
----
-
-## Hack-mas 2026 Roadmap & Prize Targets
-
-- **Day 1 (Dec 26):** Repo & contracts locked, Fly.io Sprites provisioned, backend skeleton & 1998 desktop shell scaffolded.
-- **Day 2 (Dec 27):** GitHub issue reader, AI test generator, isolated runner execution on first known JS bug fixture, Investigation Centre UI.
-- **Day 3 (Dec 28):** Suspicious-content inspection, runner egress/isolation proof, version comparison, deterministic verdict rules, Evidence & Security UIs.
-- **Day 4 (Dec 29):** Live Frontend ↔ Coordinator SSE integration, Box & Pinecone Sprites Connectors, Evidence Vault export.
-- **Day 5 (Dec 30):** Validation against 10 curated/resolved JS GitHub issues, failure-mode testing, honest metrics documentation.
-- **Day 6 (Dec 31 – Jan 1):** Feature freeze, bug fixes, 90-second demo video, and official Hack-mas submission before **midnight PST Jan 1, 2027**.
-
-**Target Categories:** Grand Prize • Ugliest Sweater Award • Box Partner Prize • Pinecone Partner Prize
+- All backend and frontend changes stay aligned to [`shared/types.ts`](./shared/types.ts), [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md), and the dependency gates in [`CONTRIBUTING.md`](./CONTRIBUTING.md).
 
 ---
 
 ## Security Scope & Honest Limitations
 
-TOVU significantly reduces local execution and credential-exposure risk through Fly.io Sprite hardware isolation, host-enforced egress policies, zero-credential runners, and clean checkpoint restoration. It does **not** claim guaranteed malware detection or absolute security. Live security exploits, private vulnerability disclosures, and arbitrary malware execution are explicitly out of scope for the hackathon MVP.
+TOVU significantly reduces local execution and credential-exposure risk through Fly.io Sprite hardware isolation, host-enforced egress policies, zero-credential runners, `net-guard.cjs`, and clean checkpoint restoration. It does **not** claim guaranteed malware detection or absolute security. Live security exploits, private vulnerability disclosures, and arbitrary malware execution are explicitly out of scope for the hackathon MVP.
 
 ---
 

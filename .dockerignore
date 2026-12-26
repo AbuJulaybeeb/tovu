@@ -2,10 +2,12 @@
 .github/
 assets/
 docs/
+tests/
+data/
+dist/
 node_modules/
 *.md
 LICENSE
 .env*
 *.db
 *.sqlite*
-
