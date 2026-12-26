@@ -235,7 +235,7 @@ Built for **Fly.io Hack-mas 2026** by four engineers shipping together.
         <sub><b>Jemimah Ekong</b></sub>
       </a><br />
       <sub><code>jem</code></sub><br />
-      <sub>Frontend · 1998 OS &amp; Live Terminal</sub>
+      <sub>Frontend · 1998 OS, Terminal &amp; Demo Video</sub>
     </td>
     <td align="center" width="180">
       <a href="https://github.com/AIRA-STACK">

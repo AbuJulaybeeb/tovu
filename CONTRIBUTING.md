@@ -13,8 +13,8 @@ Each team member works on a dedicated branch off `main` and opens focused Pull R
 | :--- | :--- | :--- | :--- |
 | **AbuJulaybeeb (`ajdev`)** | [@AbuJulaybeeb](https://github.com/AbuJulaybeeb) | `ajdev` | **Project Lead, Fly.io Sprites Infrastructure & Backend Lead** — Fly.io org (`jibril-raji-qasim`), Coordinator & Runner Sprites, Checkpoints/Restores, Egress Policies, Connector Gateway, Backend Architecture, API Server & Job Orchestrator |
 | **Ibrahim Bamidele S. (`bami`)** | [@bamiebot-maker](https://github.com/bamiebot-maker) | `bami` | **Backend, AI Intelligence & Connectors Engineer** — GitHub Issue Reader, Prompt-Injection / Suspicious-Content Inspector, AI Test Generator, Deterministic Verdict Engine, SQLite Store, SSE Event Bus, Box & Pinecone Connectors |
-| **Jemimah Ekong (`jem`)** | [@JemimahEkong](https://github.com/JemimahEkong) | `jem` | **Frontend Engineer (Desktop OS Shell & Core Investigation Flow)** — Next.js App Setup, 1998 Holiday Desktop OS (Window Manager, Taskbar, Clock, Icons, Wallpaper, Animated Ugly-Sweater Mascot), Investigation Centre, Live SSE Terminal |
-| **Abdulkabir Yahaya (`kb`)** | [@AIRA-STACK](https://github.com/AIRA-STACK) | `kb` | **Frontend Engineer (Evidence, Security, Vault & QA/Demo Polish)** — Evidence Viewer, Version Comparison UI, Security Centre & Human Approval Flow, Evidence Vault (History, Export, Box Trigger, Copyable Reply), E2E QA Fixtures & Responsive Polish |
+| **Jemimah Ekong (`jem`)** | [@JemimahEkong](https://github.com/JemimahEkong) | `jem` | **Frontend Engineer (Desktop OS Shell, Core Investigation Flow & Demo Video)** — Next.js App Setup, 1998 Holiday Desktop OS (Window Manager, Taskbar, Clock, Icons, Wallpaper, Animated Ugly-Sweater Mascot), Investigation Centre, Live SSE Terminal, 90-Second Demo Video & Social Cut |
+| **Abdulkabir Yahaya (`kb`)** | [@AIRA-STACK](https://github.com/AIRA-STACK) | `kb` | **Frontend Engineer (Evidence, Security, Vault & QA Validation)** — Evidence Viewer, Version Comparison UI, Security Centre & Human Approval Flow, Evidence Vault (History, Export, Box Trigger, Copyable Reply), E2E QA Fixtures & Real-World Issue Validation |
 
 > **Golden Rule:** Read [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) and [`docs/ARCHITECTURE.md`](./docs/ARCHITECTURE.md) before writing code. All frontend and backend integrations must strictly follow the locked contract.
 
@@ -61,7 +61,7 @@ Every task below is explicitly tagged with one of three dependency states so nob
 ---
 
 ### Track C — `jem` (`@JemimahEkong`) · Branch: `jem`
-**Scope:** Frontend Engineer — 1998 Holiday Desktop OS Shell, Investigation Centre & Live SSE Terminal
+**Scope:** Frontend Engineer — 1998 Holiday Desktop OS Shell, Investigation Centre, Live SSE Terminal & Demo Video
 
 | ID | Task | Target | Dependency | Depends On / Blocks Whom | Definition of Done |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -69,12 +69,13 @@ Every task below is explicitly tagged with one of three dependency states so nob
 | **JE-2** | **1998 Holiday Desktop OS Shell & Ugliest Sweater Mascot:** Build the iconic retro desktop environment: nostalgic Christmas wallpaper, draggable/focusable window frame system, desktop icons (Investigation Centre, Live Terminal, Evidence Viewer, Security Centre, Evidence Vault), classic Start taskbar + live system clock, and **animated ugly-sweater mascot** that reacts to states (idle, scanning, alert, reproduced, clean!). | Day 1–2 | `🟢 INDEPENDENT` | **Nothing blocks this!** Direct contender for the **\$1,000 Ugliest Sweater Award**. | All 5 app icons open/focus/minimize cleanly; mascot animates per investigation state; desktop remains genuinely usable & legible. |
 | **JE-3** | **Investigation Centre Window:** Build GitHub issue URL submission form with client-side URL validation, repository & issue metadata banner, live 7-step pipeline progress stepper (`QUEUED → COMPLETED` + warning badges for `NEEDS_REVIEW` / `INSUFFICIENT_INFORMATION`), and security status indicator. | Day 2–3 | `🟡 MOCK-UNBLOCKED` | **Soft dependency:** Uses `lib/mocks.js` matching `POST /api/investigations` & `GET /api/investigations/:id`. Does **not** wait for `ajdev`/`bami`! | Maintainer can submit a GitHub issue URL, see live state progression, and handle validation/duplicate errors gracefully. |
 | **JE-4** | **Live Terminal Window (SSE Client):** Build real-time retro monospace terminal connected to `GET /api/investigations/:id/events` via `EventSource` with automatic reconnection, stream badges (`status`, `runner`, `stdout`, `stderr`, `cleanup`), package version tags, and **strict plain-text escaping** (zero `dangerouslySetInnerHTML`). | Day 3 | `🟡 MOCK-UNBLOCKED` | **Soft dependency:** Uses mock SSE stream generator first, flips to live backend on Day 4. | Streams real-time Sprite lifecycle events, test runs (`1/3..3/3`), and cleanup confirmation cleanly without UI jank or XSS risks. |
-| **JE-5** | **Live Backend & SSE Cutover + Mascot Polish:** Flip `NEXT_PUBLIC_USE_MOCKS=false`, connect Investigation Centre & Live Terminal to `ajdev`/`bami`'s live Coordinator Sprite URL, test reconnect behavior, and refine animations/responsiveness. | Day 4–5 | `🔴 BLOCKED BY AJ-5, AJ-6` | **Waits for:** Live Coordinator API & SSE endpoint from `ajdev` + `bami`. | Full live submission → SSE terminal telemetry → completed investigation runs cleanly from the browser. |
+| **JE-5** | **Live Backend & SSE Cutover + Mascot Polish:** Flip `NEXT_PUBLIC_USE_MOCKS=false`, connect Investigation Centre & Live Terminal to `ajdev`/`bami`'s live Coordinator Sprite URL, test reconnect behavior, and refine animations/responsiveness. | Day 4–5 | `🔴 BLOCKED BY AJ-5, AJ-6` | **Waits for:** Live Coordinator API & SSE endpoint from `ajdev` + `bami`.<br>**Blocks:** `JE-6` (final live recording) | Full live submission → SSE terminal telemetry → completed investigation runs cleanly from the browser. |
+| **JE-6** | **90-Second Demo Video Production & Hack-mas Social Cut:** Script, record, edit, and export the final 90-second demonstration video covering all 6 scenes (Problem → 1998 Holiday Desktop reveal → Real Bug Reproduction → Prompt-Injection Flag & Isolation/Cleanup → Verdict/Evidence/Box/Draft Reply → Closing Mascot) and prepare social launch clip for submission. | Day 5–6 | `🟡 MOCK-UNBLOCKED` (script/storyboard); `🔴 BLOCKED BY JE-5, KB-5, KB-6` (final live capture) | **Waits for:** `KB-6` verified real-issue runs & live UI cutover (`JE-5`, `KB-5`).<br>**Blocks:** Official Hack-mas submission (midnight PST Jan 1, 2027). | Crisp, audio-clear 90-second demo video showing real Sprite execution, security flagging, deterministic verdict, and ugly-sweater desktop ready for submission. |
 
 ---
 
 ### Track D — `kb` (`@AIRA-STACK`) · Branch: `kb`
-**Scope:** Frontend Engineer — Evidence Viewer, Security Centre, Evidence Vault & E2E Validation / Demo Polish
+**Scope:** Frontend Engineer — Evidence Viewer, Security Centre, Evidence Vault & Real-World E2E Validation
 
 | ID | Task | Target | Dependency | Depends On / Blocks Whom | Definition of Done |
 | :--- | :--- | :--- | :--- | :--- | :--- |
@@ -83,7 +84,7 @@ Every task below is explicitly tagged with one of three dependency states so nob
 | **KB-3** | **Evidence Vault Window & Suggested Maintainer Response:** Build investigation history table (`GET /api/investigations`), filter/search by status or verdict, **Suggested Maintainer Reply** editor with one-click Copy button (never auto-posted to GitHub), downloadable Markdown/JSON report export (`POST /export`), and **Export to Box** button + confirmation badge. | Day 3 | `🔴 BLOCKED BY JE-1` (`🟡 MOCK-UNBLOCKED` vs backend) | **Waits for:** `JE-1` merged on Day 1.<br>**Independent of `JE-2..JE-4`** (separate window component in `frontend/components/vault/`). | History list loads, clicking any past investigation opens its Evidence Viewer, download & Box export actions work cleanly. |
 | **KB-4** | **Frontend Component & Contract Tests:** Add automated checks verifying mock/live contract compliance, plain-text XSS safety on adversarial log payloads, and mobile/desktop viewport responsiveness across all 5 retro windows. | Day 4 | `🔴 BLOCKED BY KB-1, KB-2, KB-3` | **Waits for:** Own UI windows complete. | All 5 windows render cleanly without overlap breakage or console errors. |
 | **KB-5** | **Live Cutover for Evidence, Security & Vault Windows:** Wire Evidence Viewer, Security Centre (`POST /approve`), and Evidence Vault (`GET /investigations`, `POST /export` + Box) to live Coordinator API alongside `jem`. | Day 4 | `🔴 BLOCKED BY AJ-5, AJ-6, BA-6` | **Waits for:** Live Coordinator API & Box/Pinecone endpoints from `ajdev` + `bami`. | Real end-to-end approval, verdict display, duplicate display, and Box export work against live Coordinator Sprite. |
-| **KB-6** | **Day 5 Real-World Validation & Demo Asset Prep:** Run the 10-issue validation suite (`BA-5` fixtures + approved resolved GitHub issues), log honest metrics (agreement rate, duration, cleanup rate, failures/limitations), verify all 6 demo scenes from Proposal Section 16, and coordinate final README metrics + demo recording on Day 6. | Day 5–6 | `🔴 BLOCKED BY AJ-6, JE-5, KB-5, BA-5` | **Waits for:** Full live stack integrated.<br>**Blocks:** Final Hack-mas submission (midnight PST Jan 1, 2027). | Documented validation table with honest results + reproducible 90-second live demo script ready for submission. |
+| **KB-6** | **Day 5 Real-World Validation & QA Metrics:** Run the 10-issue validation suite (`BA-5` fixtures + approved resolved GitHub issues), log honest metrics (agreement rate, duration, cleanup rate, failures/limitations), verify all 6 demo scenes end-to-end, and hand off clean test cases & metrics to `jem` for `JE-6` video capture. | Day 5–6 | `🔴 BLOCKED BY AJ-6, JE-5, KB-5, BA-5` | **Waits for:** Full live stack integrated.<br>**Blocks:** `JE-6` (verified live capture for final demo video) & Hack-mas submission. | Documented validation table with honest results + verified live bug/security test cases handed to `jem` for video recording. |
 
 ---
 
@@ -110,8 +111,10 @@ flowchart LR
         FE_LIVE["jem + kb: Flip Mocks -> Live Coordinator API\n(JE-5, KB-5)"]
     end
 
-    subgraph D5["Day 5–6 (Dec 30 – Jan 1) — VALIDATION & SHIP"]
-        QA["All 4: 10-Issue E2E Validation, Bug Freeze, Demo & Hack-mas Submit\n(KB-6)"]
+    subgraph D5["Day 5–6 (Dec 30 – Jan 1) — VALIDATION, VIDEO & SHIP"]
+        QA["kb + All: 10-Issue E2E Validation & Bug Freeze\n(KB-6)"]
+        VID["jem: 90s Demo Video & Hack-mas Submit\n(JE-6)"]
+        QA --> VID
     end
 
     AJ1 --> AJ4
