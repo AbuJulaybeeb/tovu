@@ -942,6 +942,214 @@
   }
 }
 
+/* Mascot reactions to real investigation states (Issue #14) */
+.retro-mascot[data-mascot-state='scanning'] {
+  animation: retro-mascot-scan 2.8s ease-in-out infinite;
+}
+
+.retro-mascot[data-mascot-state='NEEDS_REVIEW'] {
+  animation: retro-mascot-alert 2.2s ease-in-out infinite;
+}
+
+.retro-mascot[data-mascot-state='REPRODUCED'] {
+  animation: retro-mascot-cheer 1.8s ease-in-out infinite;
+}
+
+.retro-mascot[data-mascot-state='NOT_REPRODUCED'] {
+  animation: retro-mascot-think 5s ease-in-out infinite;
+}
+
+.retro-mascot[data-mascot-state='CONFIRMED'] {
+  animation: retro-mascot-confirm 3.4s ease-in-out infinite;
+}
+
+@keyframes retro-mascot-scan {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2px) rotate(-1.6deg);
+  }
+}
+
+@keyframes retro-mascot-alert {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  20% {
+    transform: rotate(-2.2deg) translateY(-1px);
+  }
+  40% {
+    transform: rotate(2.2deg) translateY(-1px);
+  }
+  60% {
+    transform: rotate(-1.4deg);
+  }
+  80% {
+    transform: rotate(1.4deg);
+  }
+}
+
+@keyframes retro-mascot-cheer {
+  0%,
+  100% {
+    transform: translateY(0) scale(1);
+  }
+  45% {
+    transform: translateY(-5px) scale(1.01);
+  }
+}
+
+@keyframes retro-mascot-think {
+  0%,
+  100% {
+    transform: rotate(0deg) translateY(0);
+  }
+  50% {
+    transform: rotate(2.2deg) translateY(-1px);
+  }
+}
+
+@keyframes retro-mascot-confirm {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.retro-mascot__scan-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-scan-ring 1.8s ease-out infinite;
+}
+
+@keyframes retro-scan-ring {
+  0% {
+    transform: scale(0.86);
+    opacity: 0.65;
+  }
+  70% {
+    transform: scale(1.12);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.retro-mascot__scan-line {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-scan-line 1.8s ease-in-out infinite;
+}
+
+@keyframes retro-scan-line {
+  0%,
+  100% {
+    transform: translateY(-4px) rotate(-5deg);
+    opacity: 0.3;
+  }
+  50% {
+    transform: translateY(4px) rotate(5deg);
+    opacity: 0.95;
+  }
+}
+
+.retro-mascot__alert {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-alert-pop 1.4s ease-in-out infinite;
+}
+
+@keyframes retro-alert-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
+}
+
+.retro-mascot__sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-twinkle 1.6s ease-in-out infinite;
+}
+
+.retro-mascot__sparkle--b {
+  animation-delay: 0.5s;
+}
+
+@keyframes retro-twinkle {
+  0%,
+  100% {
+    transform: scale(0.85);
+    opacity: 0.35;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+.retro-mascot__thought {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-thought 2.4s ease-in-out infinite;
+}
+
+.retro-mascot__thought--b {
+  animation-delay: 0.3s;
+}
+
+.retro-mascot__thought--c {
+  animation-delay: 0.6s;
+}
+
+@keyframes retro-thought {
+  0%,
+  100% {
+    transform: translateY(1px);
+    opacity: 0.25;
+  }
+  50% {
+    transform: translateY(-2px);
+    opacity: 0.9;
+  }
+}
+
+.retro-mascot__confirm-ring {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-confirm-ring 2.4s ease-out infinite;
+}
+
+@keyframes retro-confirm-ring {
+  0% {
+    transform: scale(0.8);
+    opacity: 0.6;
+  }
+  70% {
+    transform: scale(1.18);
+    opacity: 0;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+.retro-mascot__confirm-sparkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: retro-twinkle 2s ease-in-out infinite;
+}
+
 /* Stacking and grid helpers */
 .retro-stack {
   display: flex;
@@ -1212,7 +1420,10 @@
     animation-iteration-count: 1 !important;
   }
   .retro-mascot {
-    animation: none;
+    animation: none !important;
+  }
+  .retro-mascot * {
+    animation: none !important;
   }
   .retro-btn__spinner {
     animation: none;
