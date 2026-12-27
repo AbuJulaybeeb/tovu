@@ -42,6 +42,10 @@ export interface InvestigationWindowProps {
   onInvestigationChange: (investigation: Investigation) => void;
   /** Open, restore, and focus the Security Centre for a linked investigation. */
   onOpenSecurity: (investigationId: string) => void;
+  /** Notify the desktop when the selected investigation changes. */
+  onSelectedInvestigationChange?: (investigationId: string | null) => void;
+  /** Open the Live Terminal for a specific investigation. */
+  onOpenTerminal?: (investigationId: string) => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -708,6 +712,8 @@ export function InvestigationWindow({
   onRefresh,
   onInvestigationChange,
   onOpenSecurity,
+  onSelectedInvestigationChange,
+  onOpenTerminal,
 }: InvestigationWindowProps) {
   const baseId = useId();
   const urlId = `${baseId}-issue-url`;
@@ -749,6 +755,12 @@ export function InvestigationWindow({
       setSelectedId(investigations[0].id);
     }
   }, [investigations, selectedId]);
+
+  // Share the current selection with the desktop so other windows (Live Terminal)
+  // can inspect the same investigation without a separate store.
+  useEffect(() => {
+    onSelectedInvestigationChange?.(selected?.id ?? null);
+  }, [selected?.id, onSelectedInvestigationChange]);
 
   // Reuse the existing investigation SSE endpoint for live state updates of the
   // selected job. Only `state` frames are used; the Live Terminal event stream
@@ -1215,6 +1227,18 @@ export function InvestigationWindow({
                 <Clock size={12} aria-hidden="true" />
                 Updated {selectedUpdatedAt}
               </span>
+            ) : null}
+          </div>
+
+          <div className="holiday-selected__actions">
+            {onOpenTerminal ? (
+              <button
+                type="button"
+                className="retro-button retro-button--secondary"
+                onClick={() => onOpenTerminal(selected.id)}
+              >
+                Open in Live Terminal
+              </button>
             ) : null}
           </div>
 
