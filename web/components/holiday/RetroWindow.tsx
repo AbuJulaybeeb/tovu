@@ -82,6 +82,15 @@ export function RetroWindow({
     .filter(Boolean)
     .join(' ');
 
+  const handleTitleBarPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (!onTitleBarPointerDown) return;
+    if (event.button !== 0) return;
+    // Never start a drag from a control inside the title bar.
+    const target = event.target as Element | null;
+    if (target?.closest?.('button, a, input, select, textarea, [role="button"]')) return;
+    onTitleBarPointerDown(event);
+  };
+
   return (
     <section
       className={['retro-window', className ?? ''].filter(Boolean).join(' ')}
@@ -95,7 +104,7 @@ export function RetroWindow({
     >
       <div
         className="retro-window__titlebar"
-        onPointerDown={onTitleBarPointerDown}
+        onPointerDown={onTitleBarPointerDown ? handleTitleBarPointerDown : undefined}
       >
         <h2 id={titleId} className="retro-window__title">
           {icon ? (

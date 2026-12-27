@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Investigation, SandboxTelemetry } from '../shared/types.js';
 import { LandingPage } from './components/LandingPage.js';
 import { CurveWorkspace } from './components/CurveWorkspace.js';
-import { HolidayShell } from './components/holiday/HolidayShell.js';
+import { HolidayDesktop } from './components/holiday/HolidayDesktop.js';
 import {
   InterfaceModeSwitcher,
   INTERFACE_MODE_STORAGE_KEY,
@@ -134,7 +134,7 @@ export default function App() {
         aria-hidden={!isHoliday ? true : undefined}
         inert={!isHoliday ? true : undefined}
       >
-        <HolidayShell
+        <HolidayDesktop
           investigations={investigations}
           telemetry={telemetry}
           mode={mode}

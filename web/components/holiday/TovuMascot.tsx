@@ -1,10 +1,13 @@
 import React, { useId } from 'react';
+import type { MascotState } from './mascotState.js';
 
 export interface TovuMascotProps {
   /** Rendered width in pixels. Height follows the artwork aspect ratio. */
   size?: number;
   /** Accessible name for the mascot. Pass an empty string for decorative use. */
   label?: string;
+  /** Presentation state derived from real investigation data. Default: 'idle'. */
+  state?: MascotState;
   className?: string;
 }
 
@@ -14,11 +17,15 @@ export interface TovuMascotProps {
  * Visual cues: ugly Christmas sweater in the TOVU palette (evergreen, crimson,
  * gold), a gold-rimmed investigation monocle, a shield emblem for security, and
  * a knitted beanie. Implemented as inline SVG so it stays crisp at any size and
- * needs no extra build assets. The idle float is disabled under reduced motion.
+ * needs no extra build assets.
+ *
+ * The `state` prop changes the expression and adds a small, tasteful animation.
+ * All motion is disabled under `prefers-reduced-motion` (see `retro.css`).
  */
 export function TovuMascot({
   size = 160,
   label = 'Tovu, the TOVU investigation companion',
+  state = 'idle',
   className,
 }: TovuMascotProps) {
   const rawId = useId();
@@ -30,6 +37,11 @@ export function TovuMascot({
   const crimsonId = `tovu-crimson-${uid}`;
   const bodyClip = `tovu-body-${uid}`;
 
+  const closedHappyEyes = state === 'REPRODUCED' || state === 'CONFIRMED';
+  const wideEyes = state === 'NEEDS_REVIEW';
+  const thinking = state === 'NOT_REPRODUCED';
+  const scanning = state === 'scanning';
+
   return (
     <svg
       width={size}
@@ -37,7 +49,10 @@ export function TovuMascot({
       viewBox="0 0 200 210"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
-      className={['retro-mascot', className ?? ''].filter(Boolean).join(' ')}
+      className={['retro-mascot', `retro-mascot--${state.toLowerCase()}`, className ?? '']
+        .filter(Boolean)
+        .join(' ')}
+      data-mascot-state={state}
       role={label ? 'img' : undefined}
       aria-label={label || undefined}
       aria-hidden={label ? undefined : true}
@@ -113,6 +128,19 @@ export function TovuMascot({
         <circle cx="133" cy="124" r="1.8" fill="#f5f3e7" opacity="0.85" />
       </g>
 
+      {/* Cleanup-confirmed ring around the shield */}
+      {state === 'CONFIRMED' && (
+        <circle
+          className="retro-mascot__confirm-ring"
+          cx="100"
+          cy="130"
+          r="25"
+          stroke="#c4f135"
+          strokeWidth="2"
+          opacity="0.55"
+        />
+      )}
+
       {/* Shield emblem */}
       <path
         d="M100 112L113 117.5V130C113 138.5 106.5 144 100 146.8C93.5 144 87 138.5 87 130V117.5L100 112Z"
@@ -160,29 +188,185 @@ export function TovuMascot({
       <circle cx="100" cy="13" r="10" fill={`url(#${crimsonId})`} stroke="#5c0f0f" strokeWidth="2" />
       <circle cx="96.5" cy="9.5" r="3" fill="#ffffff" opacity="0.35" />
 
-      {/* Face */}
-      <path d="M77 60Q83 56.5 89 59.5" stroke="#14201a" strokeWidth="2" strokeLinecap="round" />
-      <path d="M111 59.5Q117 56.5 123 60" stroke="#14201a" strokeWidth="2" strokeLinecap="round" />
+      {/* Eyebrows */}
+      {state === 'NEEDS_REVIEW' ? (
+        <>
+          <path d="M75 57Q83 52 90 56" stroke="#14201a" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M110 56Q117 52 125 57" stroke="#14201a" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      ) : state === 'scanning' ? (
+        <>
+          <path d="M77 58L89 61" stroke="#14201a" strokeWidth="2.2" strokeLinecap="round" />
+          <path d="M123 58L111 61" stroke="#14201a" strokeWidth="2.2" strokeLinecap="round" />
+        </>
+      ) : thinking ? (
+        <>
+          <path d="M77 59L89 58" stroke="#14201a" strokeWidth="2" strokeLinecap="round" />
+          <path d="M110 55Q117 52 124 57" stroke="#14201a" strokeWidth="2" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <path d="M77 60Q83 56.5 89 59.5" stroke="#14201a" strokeWidth="2" strokeLinecap="round" />
+          <path d="M111 59.5Q117 56.5 123 60" stroke="#14201a" strokeWidth="2" strokeLinecap="round" />
+        </>
+      )}
 
-      {/* Left eye */}
-      <ellipse cx="84" cy="73" rx="7" ry="8" fill="#14201a" />
-      <circle cx="86.4" cy="70" r="2.5" fill="#ffffff" />
+      {/* Eyes */}
+      {closedHappyEyes ? (
+        <>
+          <path
+            d="M77 73Q84 66 91 73"
+            stroke="#14201a"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+          <path
+            d="M105 73Q112 66 119 73"
+            stroke="#14201a"
+            strokeWidth="3.2"
+            strokeLinecap="round"
+            fill="none"
+          />
+        </>
+      ) : (
+        <>
+          {/* Left eye */}
+          <ellipse
+            cx="84"
+            cy="73"
+            rx={wideEyes ? 8 : 7}
+            ry={wideEyes ? 9.2 : 8}
+            fill="#14201a"
+          />
+          <circle cx={thinking ? 82.8 : 86.4} cy={thinking ? 68.6 : 70} r={wideEyes ? 3 : 2.5} fill="#ffffff" />
+          {wideEyes && <circle cx="81.5" cy="76" r="1.2" fill="#ffffff" opacity="0.55" />}
 
-      {/* Right eye */}
-      <ellipse cx="112" cy="73" rx="7" ry="8" fill="#14201a" />
-      <circle cx="114.4" cy="70" r="2.5" fill="#ffffff" />
+          {/* Right eye */}
+          <ellipse
+            cx="112"
+            cy="73"
+            rx={wideEyes ? 8 : 7}
+            ry={wideEyes ? 9.2 : 8}
+            fill="#14201a"
+          />
+          <circle cx={thinking ? 110.8 : 114.4} cy={thinking ? 68.6 : 70} r={wideEyes ? 3 : 2.5} fill="#ffffff" />
+          {wideEyes && <circle cx="109.5" cy="76" r="1.2" fill="#ffffff" opacity="0.55" />}
+        </>
+      )}
 
       {/* Investigation monocle / magnifier over the right eye */}
-      <circle cx="112" cy="73" r="15" fill="#c4f135" fillOpacity="0.12" stroke={`url(#${goldId})`} strokeWidth="3.5" />
+      <circle
+        className="retro-mascot__lens"
+        cx="112"
+        cy="73"
+        r="15"
+        fill="#c4f135"
+        fillOpacity={scanning ? 0.2 : 0.12}
+        stroke={`url(#${goldId})`}
+        strokeWidth="3.5"
+      />
+      {scanning && (
+        <>
+          <circle
+            className="retro-mascot__scan-ring"
+            cx="112"
+            cy="73"
+            r="18.5"
+            stroke="#c4f135"
+            strokeWidth="1.4"
+            opacity="0.6"
+          />
+          <line
+            className="retro-mascot__scan-line"
+            x1="101"
+            y1="67"
+            x2="123"
+            y2="79"
+            stroke="#d9ff4d"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+            opacity="0.9"
+          />
+        </>
+      )}
       <path d="M101.5 65A13 13 0 0 1 110 59.5" stroke="#ffffff" strokeWidth="2" strokeLinecap="round" opacity="0.55" />
       <circle cx="124.5" cy="84.5" r="3.2" fill="#eab308" stroke="#5c4004" strokeWidth="1.2" />
       <path d="M126.5 87L140 101" stroke="#0b2e1a" strokeWidth="6" strokeLinecap="round" />
       <path d="M128.5 89L138 99" stroke="#eab308" strokeWidth="1.6" strokeLinecap="round" opacity="0.7" />
 
-      {/* Cheeks and smile */}
-      <ellipse cx="72" cy="86" rx="5.5" ry="3.2" fill="#b91c1c" opacity="0.28" />
-      <ellipse cx="126" cy="86" rx="5.5" ry="3.2" fill="#b91c1c" opacity="0.28" />
-      <path d="M92 90Q100 97 108 90" stroke="#14201a" strokeWidth="3" strokeLinecap="round" fill="none" />
+      {/* Cheeks and mouth */}
+      <ellipse
+        cx="72"
+        cy="86"
+        rx="5.5"
+        ry="3.2"
+        fill="#b91c1c"
+        opacity={state === 'REPRODUCED' ? 0.4 : 0.28}
+      />
+      <ellipse
+        cx="126"
+        cy="86"
+        rx="5.5"
+        ry="3.2"
+        fill="#b91c1c"
+        opacity={state === 'REPRODUCED' ? 0.4 : 0.28}
+      />
+
+      {state === 'REPRODUCED' ? (
+        <path d="M88 87Q100 102 112 87" stroke="#14201a" strokeWidth="3.2" strokeLinecap="round" fill="none" />
+      ) : state === 'NEEDS_REVIEW' ? (
+        <ellipse cx="100" cy="94" rx="4.2" ry="5.2" fill="#14201a" />
+      ) : state === 'scanning' ? (
+        <circle cx="100" cy="94" r="3.4" stroke="#14201a" strokeWidth="2.4" fill="none" />
+      ) : thinking ? (
+        <path d="M92 92Q100 94.5 108 90.5" stroke="#14201a" strokeWidth="3" strokeLinecap="round" fill="none" />
+      ) : (
+        <path d="M92 90Q100 97 108 90" stroke="#14201a" strokeWidth="3" strokeLinecap="round" fill="none" />
+      )}
+
+      {/* NEEDS_REVIEW alert badge */}
+      {state === 'NEEDS_REVIEW' && (
+        <g className="retro-mascot__alert">
+          <circle cx="160" cy="44" r="12" fill="#b91c1c" stroke="#fde68a" strokeWidth="2" />
+          <path d="M160 37V45" stroke="#fff7ed" strokeWidth="3" strokeLinecap="round" />
+          <circle cx="160" cy="50" r="1.8" fill="#fff7ed" />
+        </g>
+      )}
+
+      {/* REPRODUCED sparkles */}
+      {state === 'REPRODUCED' && (
+        <>
+          <path
+            className="retro-mascot__sparkle retro-mascot__sparkle--a"
+            d="M34 44L37 50L43 53L37 56L34 62L31 56L25 53L31 50Z"
+            fill="#fde047"
+          />
+          <path
+            className="retro-mascot__sparkle retro-mascot__sparkle--b"
+            d="M166 108L168 112L172 114L168 116L166 120L164 116L160 114L164 112Z"
+            fill="#c4f135"
+          />
+        </>
+      )}
+
+      {/* NOT_REPRODUCED thought dots */}
+      {thinking && (
+        <g fill="#dbe7de">
+          <circle className="retro-mascot__thought retro-mascot__thought--a" cx="154" cy="62" r="3.2" />
+          <circle className="retro-mascot__thought retro-mascot__thought--b" cx="162" cy="53" r="2.4" />
+          <circle className="retro-mascot__thought retro-mascot__thought--c" cx="168" cy="44" r="1.7" />
+        </g>
+      )}
+
+      {/* CONFIRMED check sparkle */}
+      {state === 'CONFIRMED' && (
+        <path
+          className="retro-mascot__confirm-sparkle"
+          d="M158 42L161 48L167 51L161 54L158 60L155 54L149 51L155 48Z"
+          fill="#c4f135"
+        />
+      )}
     </svg>
   );
 }

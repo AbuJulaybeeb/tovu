@@ -21,7 +21,9 @@
   position: relative;
   z-index: 1;
   opacity: 1;
-  transform: translateY(0);
+  /* `none` (not translateY(0)) keeps fixed-position UI inside the active pane
+     relative to the viewport. */
+  transform: none;
   visibility: visible;
 }
 
