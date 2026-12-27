@@ -11,6 +11,7 @@ COPY connectors ./connectors
 COPY coordinator ./coordinator
 COPY runner ./runner
 COPY web ./web
+COPY public ./public
 
 RUN npm run build
 
