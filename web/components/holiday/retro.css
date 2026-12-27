@@ -1,0 +1,1222 @@
+/*
+ * TOVU — Holiday theme design tokens and scoped component styles.
+ *
+ * All selectors use the `retro-` prefix and inherit tokens from `.retro-os`, so
+ * Holiday styles never leak into TOVU Core. The visual direction is a premium,
+ * dark, festive workspace built on TOVU's palette:
+ *   - Core brand: lemon #C4F135, ink #0A0D0B, dark surfaces #111513 / #181D1A
+ *   - Holiday accents from Issue #13: evergreen #14532D, crimson #B91C1C,
+ *     gold #EAB308, silver #C0C0C0
+ */
+
+.retro-os {
+  /* TOVU Core brand anchors */
+  --retro-lemon: #c4f135;
+  --retro-lemon-soft: #d9ff4d;
+  --retro-lemon-deep: #84cc16;
+  --retro-ink-base: #0a0d0b;
+
+  /* Holiday brand accents */
+  --retro-evergreen: #14532d;
+  --retro-evergreen-deep: #0b2e1a;
+  --retro-evergreen-light: #1e6b3d;
+  --retro-evergreen-glow: #2f9e5b;
+  --retro-crimson: #b91c1c;
+  --retro-crimson-deep: #7f1414;
+  --retro-crimson-light: #ef4444;
+  --retro-gold: #eab308;
+  --retro-gold-light: #facc15;
+  --retro-gold-deep: #a16207;
+  --retro-silver: #c0c0c0;
+
+  /* Dark surfaces */
+  --retro-bg: #060d09;
+  --retro-surface: #0d1712;
+  --retro-surface-2: #121f18;
+  --retro-surface-3: #18281f;
+  --retro-border: rgba(226, 240, 230, 0.1);
+  --retro-border-strong: rgba(226, 240, 230, 0.17);
+  --retro-border-gold: rgba(234, 179, 8, 0.28);
+
+  /* Text on dark surfaces */
+  --retro-ink-on-dark: #f2f7f3;
+  --retro-ink-on-dark-muted: #9fb0a5;
+  --retro-ink-on-dark-faint: #71857a;
+  --retro-ink: var(--retro-ink-on-dark);
+  --retro-ink-muted: var(--retro-ink-on-dark-muted);
+
+  /* Typography (system fonts already loaded by the app) */
+  --retro-font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+  --retro-font-body: 'Inter', system-ui, sans-serif;
+  --retro-font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+  /* Focus ring adapts per surface via --retro-focus-color */
+  --retro-focus-color: var(--retro-gold-light);
+
+  /* Shape, depth and motion */
+  --retro-radius: 18px;
+  --retro-radius-md: 12px;
+  --retro-radius-sm: 9px;
+  --retro-shadow-window: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 28px 70px -30px rgba(0, 0, 0, 0.85), 0 8px 24px -14px rgba(0, 0, 0, 0.55);
+  --retro-shadow-panel: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 10px 24px -18px rgba(0, 0, 0, 0.6);
+  --retro-transition: 180ms cubic-bezier(0.2, 0.7, 0.2, 1);
+
+  color-scheme: dark;
+  color: var(--retro-ink-on-dark);
+  font-family: var(--retro-font-body);
+}
+
+/* ==========================================================================
+   Desktop backdrop and subtle seasonal atmosphere
+   ========================================================================== */
+
+.retro-desktop {
+  position: relative;
+  min-height: 100vh;
+  overflow: hidden;
+  background-color: var(--retro-bg);
+  background-image:
+    radial-gradient(55% 42% at 12% -8%, rgba(30, 107, 61, 0.5) 0%, transparent 70%),
+    radial-gradient(40% 34% at 90% 2%, rgba(185, 28, 28, 0.2) 0%, transparent 72%),
+    radial-gradient(46% 40% at 50% 112%, rgba(196, 241, 53, 0.09) 0%, transparent 70%),
+    linear-gradient(180deg, #08130d 0%, #060d09 45%, #050b07 100%);
+  color: var(--retro-ink-on-dark);
+  --retro-focus-color: var(--retro-gold-light);
+}
+
+/* Soft light bloom behind the hero */
+.retro-desktop__glow {
+  pointer-events: none;
+  position: absolute;
+  inset: -20% -10% auto;
+  height: 70%;
+  background:
+    radial-gradient(32% 46% at 76% 30%, rgba(234, 179, 8, 0.16) 0%, transparent 70%),
+    radial-gradient(36% 50% at 22% 24%, rgba(47, 158, 91, 0.18) 0%, transparent 72%);
+  filter: blur(6px);
+}
+
+/* Sparse, static snow specks — no heavy snowfall animation */
+.retro-desktop__grain {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  background-image:
+    radial-gradient(1.6px 1.6px at 18px 26px, rgba(255, 255, 255, 0.55) 50%, transparent 51%),
+    radial-gradient(1.2px 1.2px at 92px 74px, rgba(255, 255, 255, 0.35) 50%, transparent 51%),
+    radial-gradient(1.8px 1.8px at 148px 132px, rgba(255, 255, 255, 0.4) 50%, transparent 51%),
+    radial-gradient(1px 1px at 56px 168px, rgba(255, 255, 255, 0.3) 50%, transparent 51%),
+    radial-gradient(1.3px 1.3px at 196px 38px, rgba(255, 255, 255, 0.32) 50%, transparent 51%);
+  background-size: 240px 220px;
+  opacity: 0.65;
+  mask-image: linear-gradient(180deg, rgba(0, 0, 0, 0.95) 0%, rgba(0, 0, 0, 0.45) 60%, transparent 100%);
+}
+
+.retro-desktop__inner {
+  position: relative;
+  z-index: 1;
+  margin-inline: auto;
+  width: 100%;
+  max-width: 1160px;
+  padding: clamp(18px, 3vw, 36px) clamp(14px, 3vw, 32px) clamp(36px, 5vw, 72px);
+  display: flex;
+  flex-direction: column;
+  gap: clamp(20px, 3vw, 34px);
+}
+
+/* ==========================================================================
+   Window — premium floating workspace panel
+   ========================================================================== */
+
+.retro-window {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  color: var(--retro-ink-on-dark);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0) 34%),
+    linear-gradient(180deg, #122119 0%, #0b1510 58%, #09110d 100%);
+  border: 1px solid var(--retro-border-strong);
+  border-radius: var(--retro-radius);
+  box-shadow: var(--retro-shadow-window);
+  overflow: hidden;
+  transition:
+    border-color var(--retro-transition),
+    box-shadow var(--retro-transition),
+    opacity var(--retro-transition),
+    transform var(--retro-transition);
+  --retro-focus-color: var(--retro-gold-light);
+}
+
+/* Thin festive accent along the top edge */
+.retro-window::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 1px;
+  background: linear-gradient(90deg, transparent 0%, rgba(234, 179, 8, 0.55) 22%, rgba(196, 241, 53, 0.45) 50%, rgba(185, 28, 28, 0.5) 78%, transparent 100%);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+.retro-window[data-inactive='true'] {
+  border-color: rgba(226, 240, 230, 0.08);
+  box-shadow: 0 18px 40px -26px rgba(0, 0, 0, 0.8);
+  opacity: 0.9;
+}
+
+.retro-window[data-inactive='true']::before {
+  opacity: 0.25;
+}
+
+.retro-window[data-dragging='true'] {
+  box-shadow: 0 40px 90px -30px rgba(0, 0, 0, 0.95);
+  border-color: var(--retro-border-gold);
+  cursor: grabbing;
+}
+
+.retro-window[data-resizable='true'] {
+  resize: both;
+  overflow: auto;
+  min-width: 260px;
+  min-height: 180px;
+}
+
+/* Title bar */
+.retro-window__titlebar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px 12px 10px 16px;
+  background:
+    linear-gradient(90deg, rgba(20, 83, 45, 0.32) 0%, rgba(234, 179, 8, 0.05) 42%, transparent 72%);
+  border-bottom: 1px solid var(--retro-border);
+  user-select: none;
+  cursor: grab;
+}
+
+.retro-window[data-inactive='true'] .retro-window__titlebar {
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.retro-window__title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin: 0;
+  font-family: var(--retro-font-display);
+  font-size: 14px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--retro-ink-on-dark);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-window[data-inactive='true'] .retro-window__title {
+  color: var(--retro-ink-on-dark-muted);
+}
+
+.retro-window__title-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  color: var(--retro-gold-light);
+  background: linear-gradient(180deg, rgba(234, 179, 8, 0.18), rgba(234, 179, 8, 0.07));
+  border: 1px solid rgba(234, 179, 8, 0.26);
+  border-radius: 8px;
+}
+
+.retro-window[data-inactive='true'] .retro-window__title-icon {
+  color: var(--retro-ink-on-dark-faint);
+  background: rgba(255, 255, 255, 0.04);
+  border-color: var(--retro-border);
+}
+
+.retro-window__title-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.retro-window__controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.retro-window__control {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  color: var(--retro-ink-on-dark-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 9px;
+  cursor: pointer;
+  transition:
+    background var(--retro-transition),
+    color var(--retro-transition),
+    border-color var(--retro-transition),
+    transform var(--retro-transition);
+}
+
+.retro-window__control:hover {
+  color: var(--retro-ink-on-dark);
+  background: rgba(255, 255, 255, 0.07);
+  border-color: var(--retro-border);
+}
+
+.retro-window__control:active {
+  transform: scale(0.94);
+}
+
+.retro-window__control:focus-visible {
+  outline: 2px solid var(--retro-focus-color);
+  outline-offset: 2px;
+}
+
+.retro-window__control--close:hover {
+  color: #fecaca;
+  background: rgba(185, 28, 28, 0.22);
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.retro-window__control:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Content area */
+.retro-window__body {
+  flex: 1;
+  min-width: 0;
+  padding: 22px 24px 24px;
+  color: var(--retro-ink-on-dark);
+  font-size: 13.5px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.retro-window__body--flush {
+  padding: 0;
+}
+
+.retro-window__body--sunken {
+  background: rgba(2, 7, 4, 0.42);
+  border-top: 1px solid var(--retro-border);
+}
+
+@media (max-width: 640px) {
+  .retro-window__body {
+    padding: 16px 16px 18px;
+  }
+  .retro-window__titlebar {
+    min-height: 50px;
+    padding: 8px 10px 8px 12px;
+  }
+  .retro-window__title {
+    font-size: 13px;
+  }
+  .retro-window__title-icon {
+    width: 26px;
+    height: 26px;
+  }
+}
+
+/* ==========================================================================
+   Panels, typography helpers
+   ========================================================================== */
+
+.retro-panel {
+  min-width: 0;
+  padding: 16px;
+  color: var(--retro-ink-on-dark);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.02));
+  border: 1px solid var(--retro-border);
+  border-radius: var(--retro-radius-md);
+  box-shadow: var(--retro-shadow-panel);
+}
+
+.retro-panel--sunken {
+  background: rgba(2, 7, 4, 0.42);
+  border-color: rgba(226, 240, 230, 0.07);
+  box-shadow: inset 0 1px 0 rgba(0, 0, 0, 0.2);
+}
+
+.retro-panel--dark {
+  background: linear-gradient(180deg, rgba(5, 13, 8, 0.75), rgba(5, 12, 8, 0.55));
+  border-color: var(--retro-border-gold);
+}
+
+.retro-eyebrow {
+  margin: 0;
+  font-family: var(--retro-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--retro-gold);
+}
+
+.retro-heading {
+  margin: 0;
+  font-family: var(--retro-font-display);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
+  color: var(--retro-ink-on-dark);
+}
+
+.retro-heading--lg {
+  font-size: 20px;
+}
+
+.retro-heading--md {
+  font-size: 17px;
+}
+
+.retro-muted {
+  color: var(--retro-ink-on-dark-muted);
+}
+
+.retro-mono {
+  font-family: var(--retro-font-mono);
+}
+
+.retro-note {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--retro-ink-on-dark-muted);
+}
+
+/* ==========================================================================
+   Buttons
+   ========================================================================== */
+
+.retro-btn {
+  --retro-btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.045) 100%);
+  --retro-btn-ink: var(--retro-ink-on-dark);
+  --retro-btn-border: var(--retro-border-strong);
+  --retro-btn-shadow: 0 1px 0 rgba(255, 255, 255, 0.06) inset, 0 8px 18px -12px rgba(0, 0, 0, 0.7);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 16px;
+  font-family: var(--retro-font-body);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1;
+  letter-spacing: 0;
+  white-space: nowrap;
+  color: var(--retro-btn-ink);
+  background: var(--retro-btn-bg);
+  border: 1px solid var(--retro-btn-border);
+  border-radius: var(--retro-radius-sm);
+  box-shadow: var(--retro-btn-shadow);
+  cursor: pointer;
+  user-select: none;
+  text-decoration: none;
+  transition:
+    transform var(--retro-transition),
+    filter var(--retro-transition),
+    background var(--retro-transition),
+    border-color var(--retro-transition),
+    box-shadow var(--retro-transition),
+    color var(--retro-transition),
+    opacity var(--retro-transition);
+}
+
+.retro-btn:hover:not(:disabled):not([aria-disabled='true']) {
+  transform: translateY(-1px);
+  filter: brightness(1.07);
+}
+
+.retro-btn:active:not(:disabled):not([aria-disabled='true']),
+.retro-btn[data-pressed='true'] {
+  transform: translateY(0) scale(0.985);
+  filter: brightness(0.96);
+}
+
+.retro-btn:focus-visible {
+  outline: 2px solid var(--retro-focus-color);
+  outline-offset: 2px;
+}
+
+.retro-btn:disabled,
+.retro-btn[aria-disabled='true'] {
+  opacity: 0.45;
+  cursor: not-allowed;
+  filter: saturate(0.6);
+}
+
+.retro-btn[data-loading='true'] {
+  cursor: progress;
+  opacity: 0.85;
+}
+
+.retro-btn__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+/* Sizes */
+.retro-btn--sm {
+  height: 32px;
+  padding: 0 11px;
+  font-size: 12px;
+  gap: 6px;
+  border-radius: 8px;
+}
+
+.retro-btn--lg {
+  height: 44px;
+  padding: 0 22px;
+  font-size: 14px;
+  border-radius: 11px;
+}
+
+.retro-btn--icon {
+  width: 38px;
+  padding: 0;
+}
+
+.retro-btn--icon.retro-btn--sm {
+  width: 32px;
+}
+
+.retro-btn--icon.retro-btn--lg {
+  width: 44px;
+}
+
+/* Variants */
+
+/* Primary: warm gold, strongest call to action */
+.retro-btn--primary {
+  --retro-btn-bg: linear-gradient(180deg, #fde047 0%, #eab308 58%, #ca8a04 100%);
+  --retro-btn-ink: #1a1302;
+  --retro-btn-border: rgba(253, 224, 71, 0.65);
+  --retro-btn-shadow: 0 1px 0 rgba(255, 251, 220, 0.55) inset, 0 12px 26px -12px rgba(234, 179, 8, 0.55);
+  font-weight: 700;
+}
+
+.retro-btn--primary:hover:not(:disabled):not([aria-disabled='true']) {
+  box-shadow: 0 1px 0 rgba(255, 251, 220, 0.6) inset, 0 16px 32px -12px rgba(234, 179, 8, 0.7);
+}
+
+.retro-btn--primary:focus-visible {
+  --retro-focus-color: var(--retro-lemon);
+}
+
+/* Secondary: dark glass surface */
+.retro-btn--secondary {
+  --retro-btn-bg: linear-gradient(180deg, rgba(255, 255, 255, 0.085) 0%, rgba(255, 255, 255, 0.04) 100%);
+  --retro-btn-ink: var(--retro-ink-on-dark);
+  --retro-btn-border: var(--retro-border-strong);
+}
+
+.retro-btn--secondary:hover:not(:disabled):not([aria-disabled='true']) {
+  border-color: rgba(226, 240, 230, 0.28);
+}
+
+/* Ghost: subtle toolbar or navigation action */
+.retro-btn--ghost {
+  --retro-btn-bg: transparent;
+  --retro-btn-ink: var(--retro-ink-on-dark-muted);
+  --retro-btn-border: transparent;
+  --retro-btn-shadow: none;
+  font-weight: 500;
+}
+
+.retro-btn--ghost:hover:not(:disabled):not([aria-disabled='true']) {
+  color: var(--retro-ink-on-dark);
+  background: rgba(255, 255, 255, 0.06);
+  transform: none;
+}
+
+.retro-btn--ghost:active:not(:disabled):not([aria-disabled='true']) {
+  transform: scale(0.97);
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.retro-btn--ghost[data-pressed='true'] {
+  color: var(--retro-gold-light);
+  background: rgba(234, 179, 8, 0.12);
+  transform: none;
+}
+
+/* Destructive: Holiday crimson */
+.retro-btn--destructive {
+  --retro-btn-bg: linear-gradient(180deg, #ef4444 0%, #b91c1c 64%, #991b1b 100%);
+  --retro-btn-ink: #fff7f7;
+  --retro-btn-border: rgba(252, 165, 165, 0.35);
+  --retro-btn-shadow: 0 1px 0 rgba(255, 210, 210, 0.28) inset, 0 10px 22px -12px rgba(185, 28, 28, 0.65);
+}
+
+.retro-btn--destructive:focus-visible {
+  --retro-focus-color: #fca5a5;
+}
+
+/* Spinner for loading buttons */
+.retro-btn__spinner {
+  width: 14px;
+  height: 14px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  animation: retro-spin 700ms linear infinite;
+}
+
+@keyframes retro-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Tooltip for icon-only and technical controls (data-tooltip attribute) */
+.retro-btn[data-tooltip] {
+  position: relative;
+}
+
+.retro-btn[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  left: 50%;
+  bottom: calc(100% + 10px);
+  transform: translate(-50%, 4px);
+  padding: 6px 10px;
+  max-width: 220px;
+  width: max-content;
+  font-family: var(--retro-font-body);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.4;
+  letter-spacing: 0;
+  white-space: normal;
+  text-align: center;
+  color: var(--retro-ink-on-dark);
+  background: #0a130e;
+  border: 1px solid var(--retro-border-strong);
+  border-radius: 8px;
+  box-shadow: 0 12px 28px -12px rgba(0, 0, 0, 0.85);
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    opacity var(--retro-transition),
+    transform var(--retro-transition);
+  z-index: 30;
+}
+
+.retro-btn[data-tooltip]:hover::after,
+.retro-btn[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+/* ==========================================================================
+   Status badges and structured data
+   ========================================================================== */
+
+.retro-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 9px;
+  font-family: var(--retro-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  line-height: 1.5;
+  color: #dbe5de;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.13);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.retro-badge--success {
+  color: #d8f77f;
+  background: rgba(196, 241, 53, 0.11);
+  border-color: rgba(196, 241, 53, 0.3);
+}
+
+.retro-badge--warning {
+  color: #fde68a;
+  background: rgba(234, 179, 8, 0.12);
+  border-color: rgba(234, 179, 8, 0.3);
+}
+
+.retro-badge--danger {
+  color: #fecaca;
+  background: rgba(239, 68, 68, 0.13);
+  border-color: rgba(239, 68, 68, 0.32);
+}
+
+.retro-badge--info {
+  color: #bfdbfe;
+  background: rgba(96, 165, 250, 0.13);
+  border-color: rgba(96, 165, 250, 0.3);
+}
+
+.retro-badge--dark {
+  color: var(--retro-gold-light);
+  background: rgba(234, 179, 8, 0.08);
+  border-color: rgba(234, 179, 8, 0.26);
+}
+
+.retro-live-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--retro-lemon);
+  box-shadow: 0 0 0 3px rgba(196, 241, 53, 0.16);
+  flex-shrink: 0;
+}
+
+.retro-divider {
+  height: 1px;
+  border: 0;
+  margin: 16px 0;
+  background: linear-gradient(90deg, rgba(226, 240, 230, 0.16), rgba(226, 240, 230, 0.04) 70%, transparent);
+}
+
+.retro-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  text-align: left;
+}
+
+.retro-table th {
+  padding: 10px 16px;
+  font-family: var(--retro-font-mono);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--retro-ink-on-dark-muted);
+  background: rgba(255, 255, 255, 0.025);
+  border-bottom: 1px solid var(--retro-border);
+  white-space: nowrap;
+}
+
+.retro-table td {
+  padding: 11px 16px;
+  color: var(--retro-ink-on-dark);
+  border-bottom: 1px solid rgba(226, 240, 230, 0.06);
+  vertical-align: middle;
+}
+
+.retro-table tbody tr {
+  transition: background var(--retro-transition);
+}
+
+.retro-table tbody tr:hover {
+  background: rgba(255, 255, 255, 0.025);
+}
+
+.retro-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.retro-scroll-x {
+  overflow-x: auto;
+  max-width: 100%;
+}
+
+/* ==========================================================================
+   Holiday shell layout
+   ========================================================================== */
+
+.retro-shell-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+
+.retro-shell-brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.retro-shell-logo {
+  display: inline-flex;
+  flex-shrink: 0;
+  border-radius: 11px;
+  box-shadow: 0 8px 20px -10px rgba(196, 241, 53, 0.5);
+}
+
+.retro-shell-title {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-family: 'Syne', var(--retro-font-display);
+  font-size: 20px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--retro-ink-on-dark);
+}
+
+.retro-shell-title-dot {
+  color: var(--retro-lemon);
+}
+
+.retro-shell-edition {
+  padding: 2px 8px;
+  font-family: var(--retro-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--retro-gold-light);
+  background: rgba(234, 179, 8, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.28);
+  border-radius: 999px;
+}
+
+.retro-shell-subtitle {
+  margin: 4px 0 0;
+  font-family: var(--retro-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.13em;
+  text-transform: uppercase;
+  color: var(--retro-ink-on-dark-muted);
+}
+
+/* Hero */
+.retro-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: clamp(20px, 4vw, 44px);
+  padding-top: clamp(4px, 2vw, 16px);
+}
+
+.retro-hero__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.retro-hero__title {
+  margin: 0;
+  max-width: 15ch;
+  font-family: var(--retro-font-display);
+  font-size: clamp(30px, 4.8vw, 48px);
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  line-height: 1.04;
+  color: var(--retro-ink-on-dark);
+}
+
+.retro-hero__accent {
+  background: linear-gradient(100deg, #fde68a 0%, #eab308 46%, #c4f135 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+
+.retro-hero__text {
+  margin: 0;
+  max-width: 56ch;
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--retro-ink-on-dark-muted);
+}
+
+.retro-hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.retro-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--retro-ink-on-dark-muted);
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--retro-border);
+  border-radius: 999px;
+}
+
+.retro-chip svg {
+  color: var(--retro-gold-light);
+  flex-shrink: 0;
+}
+
+/* Mascot card */
+.retro-mascot-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  margin: 0;
+  padding: 14px 26px 12px;
+  border-radius: 26px;
+  background:
+    radial-gradient(80% 62% at 50% 24%, rgba(234, 179, 8, 0.16) 0%, transparent 72%),
+    radial-gradient(70% 60% at 50% 100%, rgba(20, 83, 45, 0.4) 0%, transparent 74%),
+    linear-gradient(180deg, rgba(24, 40, 31, 0.88) 0%, rgba(9, 17, 13, 0.94) 100%);
+  border: 1px solid var(--retro-border-strong);
+  box-shadow: 0 26px 60px -30px rgba(0, 0, 0, 0.9), 0 1px 0 rgba(255, 255, 255, 0.07) inset;
+}
+
+/* Small decorative ornament baubles in the card corners */
+.retro-mascot-card::before,
+.retro-mascot-card::after {
+  content: '';
+  position: absolute;
+  top: 14px;
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  pointer-events: none;
+}
+
+.retro-mascot-card::before {
+  left: 16px;
+  background: radial-gradient(circle at 35% 30%, #fca5a5, #b91c1c 70%);
+  box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+}
+
+.retro-mascot-card::after {
+  right: 16px;
+  background: radial-gradient(circle at 35% 30%, #fde047, #ca8a04 70%);
+  box-shadow: 0 0 12px rgba(234, 179, 8, 0.45);
+}
+
+.retro-mascot {
+  display: block;
+  animation: retro-float 6s ease-in-out infinite;
+  filter: drop-shadow(0 16px 22px rgba(0, 0, 0, 0.45));
+}
+
+.retro-mascot-card__caption {
+  font-family: var(--retro-font-mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--retro-gold);
+  text-align: center;
+}
+
+@keyframes retro-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+/* Stacking and grid helpers */
+.retro-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.retro-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.retro-spread {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.retro-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+}
+
+.retro-stat-grid {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.retro-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 13px 14px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.05) 0%, rgba(255, 255, 255, 0.018) 100%);
+  border: 1px solid var(--retro-border);
+  border-radius: var(--retro-radius-md);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset;
+  transition:
+    border-color var(--retro-transition),
+    transform var(--retro-transition);
+}
+
+.retro-stat:hover {
+  border-color: var(--retro-border-strong);
+  transform: translateY(-1px);
+}
+
+.retro-stat__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.retro-stat__label {
+  font-family: var(--retro-font-mono);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--retro-ink-on-dark-muted);
+}
+
+.retro-stat__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  flex-shrink: 0;
+  color: var(--retro-gold-light);
+  background: rgba(234, 179, 8, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.22);
+  border-radius: 8px;
+}
+
+.retro-stat__icon--lemon {
+  color: var(--retro-lemon);
+  background: rgba(196, 241, 53, 0.1);
+  border-color: rgba(196, 241, 53, 0.24);
+}
+
+.retro-stat__icon--crimson {
+  color: #fca5a5;
+  background: rgba(239, 68, 68, 0.12);
+  border-color: rgba(239, 68, 68, 0.26);
+}
+
+.retro-stat__icon--emerald {
+  color: #86efac;
+  background: rgba(47, 158, 91, 0.14);
+  border-color: rgba(47, 158, 91, 0.28);
+}
+
+.retro-stat__value {
+  font-family: var(--retro-font-display);
+  font-size: 21px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  color: var(--retro-ink-on-dark);
+}
+
+.retro-stat__value--sm {
+  font-size: 15px;
+  line-height: 1.35;
+}
+
+/* Restore bar for minimized or closed preview windows */
+.retro-restore-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 16px;
+  font-size: 12.5px;
+  color: var(--retro-ink-on-dark-muted);
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px dashed var(--retro-border-strong);
+  border-radius: var(--retro-radius-md);
+  --retro-focus-color: var(--retro-gold-light);
+}
+
+/* Footer */
+.retro-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 4px;
+  font-family: var(--retro-font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  color: var(--retro-ink-on-dark-faint);
+}
+
+/* Holiday mode switcher */
+.retro-mode-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 4px;
+  background: rgba(10, 19, 14, 0.78);
+  border: 1px solid var(--retro-border-strong);
+  border-radius: 999px;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.05) inset, 0 10px 26px -16px rgba(0, 0, 0, 0.8);
+  backdrop-filter: blur(10px);
+}
+
+.retro-mode-tabs__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 30px;
+  padding: 0 12px;
+  font-family: var(--retro-font-body);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--retro-ink-on-dark-muted);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    color var(--retro-transition),
+    background var(--retro-transition),
+    box-shadow var(--retro-transition);
+}
+
+.retro-mode-tabs__btn:hover {
+  color: var(--retro-ink-on-dark);
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.retro-mode-tabs__btn:active {
+  transform: scale(0.97);
+}
+
+.retro-mode-tabs__btn[aria-pressed='true'] {
+  font-weight: 700;
+  color: #1a1302;
+  background: linear-gradient(180deg, #fde047 0%, #eab308 100%);
+  box-shadow: 0 1px 0 rgba(255, 251, 220, 0.6) inset, 0 6px 16px -8px rgba(234, 179, 8, 0.65);
+}
+
+.retro-mode-tabs__btn:focus-visible {
+  outline: 2px solid var(--retro-gold-light);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+   Responsive
+   ========================================================================== */
+
+@media (max-width: 760px) {
+  .retro-hero {
+    grid-template-columns: 1fr;
+    gap: 18px;
+  }
+  .retro-hero__title {
+    max-width: none;
+    font-size: clamp(28px, 8vw, 38px);
+  }
+  .retro-mascot-card {
+    justify-self: start;
+    flex-direction: row;
+    gap: 14px;
+    padding: 10px 18px 10px 12px;
+    border-radius: 20px;
+  }
+  .retro-mascot-card .retro-mascot {
+    width: 96px !important;
+    height: auto !important;
+  }
+  .retro-mascot-card__caption {
+    max-width: 16ch;
+    text-align: left;
+  }
+  .retro-mascot-card::before,
+  .retro-mascot-card::after {
+    display: none;
+  }
+}
+
+@media (max-width: 420px) {
+  .retro-stat-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .retro-stat {
+    padding: 11px 11px;
+  }
+  .retro-stat__label {
+    font-size: 9px;
+    letter-spacing: 0.05em;
+  }
+  .retro-stat__icon {
+    width: 24px;
+    height: 24px;
+  }
+  .retro-shell-title {
+    font-size: 18px;
+  }
+  .retro-mode-tabs__btn {
+    padding: 0 10px;
+    font-size: 11.5px;
+  }
+}
+
+/* ==========================================================================
+   Motion preferences
+   ========================================================================== */
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-os *,
+  .retro-os *::before,
+  .retro-os *::after {
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+  .retro-mascot {
+    animation: none;
+  }
+  .retro-btn__spinner {
+    animation: none;
+    border-right-color: currentColor;
+    opacity: 0.7;
+  }
+}

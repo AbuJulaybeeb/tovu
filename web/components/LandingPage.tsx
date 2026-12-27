@@ -24,6 +24,8 @@ interface LandingPageProps {
   investigationsCount: number;
   darkMode: boolean;
   onToggleDarkMode: () => void;
+  /** Mode switcher node owned by App.tsx (1998 Holiday / Modern Curve). */
+  modeSwitcher?: React.ReactNode;
 }
 
 const CAPABILITIES = [
@@ -180,6 +182,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   investigationsCount,
   darkMode,
   onToggleDarkMode,
+  modeSwitcher,
 }) => {
   const [heroUrl, setHeroUrl] = useState('');
   const [activeSim, setActiveSim] = useState(0);
@@ -213,15 +216,15 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             : 'border-black/8 bg-white/85'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between px-5 sm:px-8">
+        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-2 px-4 sm:gap-2.5 sm:px-8">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
-            className="flex items-center gap-2.5 text-left cursor-pointer"
+            className="flex shrink-0 items-center gap-2.5 text-left cursor-pointer"
           >
             <TovuLogo size={34} />
             <span
-              className="text-xl font-extrabold tracking-tight"
+              className="hidden text-xl font-extrabold tracking-tight sm:inline"
               style={{ fontFamily: "'Syne', sans-serif" }}
             >
               tovu<span className="text-[#A3E635]">.</span>
@@ -247,12 +250,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </a>
           </nav>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            {modeSwitcher}
             <button
               type="button"
               onClick={onToggleDarkMode}
               aria-label="Toggle theme"
-              className={`inline-flex h-10 w-10 items-center justify-center rounded-full border transition cursor-pointer ${
+              className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border transition cursor-pointer ${
                 darkMode
                   ? 'border-white/15 bg-white/5 text-white/80 hover:bg-white/10'
                   : 'border-black/10 bg-[#F4FCE3] text-[#0A0D0B] hover:bg-[#E9FAC8]'
@@ -264,7 +268,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => onLaunchApp()}
-              className="group inline-flex items-center gap-3 rounded-full bg-[#C4F135] hover:bg-[#d2f857] text-[#0A0D0B] py-1.5 pl-5 pr-1.5 text-sm font-bold shadow-lg shadow-[#C4F135]/20 transition hover:scale-[1.02] cursor-pointer"
+              className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#C4F135] hover:bg-[#d2f857] text-[#0A0D0B] py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg shadow-[#C4F135]/20 transition hover:scale-[1.02] cursor-pointer sm:gap-3 sm:pl-5"
             >
               <span>Launch App</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0D0B] text-[#C4F135] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">

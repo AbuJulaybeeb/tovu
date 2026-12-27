@@ -1,10 +1,27 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Investigation, SandboxTelemetry } from '../shared/types.js';
 import { LandingPage } from './components/LandingPage.js';
 import { CurveWorkspace } from './components/CurveWorkspace.js';
+import { HolidayShell } from './components/holiday/HolidayShell.js';
+import {
+  InterfaceModeSwitcher,
+  INTERFACE_MODE_STORAGE_KEY,
+  type InterfaceMode,
+} from './components/InterfaceModeSwitcher.js';
+import './components/InterfaceTransition.css';
+
+function readStoredMode(): InterfaceMode {
+  try {
+    const stored = window.localStorage.getItem(INTERFACE_MODE_STORAGE_KEY);
+    return stored === 'holiday' || stored === 'modern' ? stored : 'modern';
+  } catch {
+    return 'modern';
+  }
+}
 
 export default function App() {
   const [darkMode, setDarkMode] = useState(false);
+  const [mode, setMode] = useState<InterfaceMode>(readStoredMode);
   const [view, setView] = useState<'landing' | 'app'>('landing');
   const [prefillUrl, setPrefillUrl] = useState<string | undefined>(undefined);
   const [telemetry, setTelemetry] = useState<SandboxTelemetry | null>(null);
@@ -14,6 +31,15 @@ export default function App() {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(INTERFACE_MODE_STORAGE_KEY, mode);
+    } catch {
+      // storage unavailable (private mode); mode still works for this session
+    }
+  }, [mode]);
+
+  // Single source of live state and polling for both interface modes.
   const fetchHealthAndList = useCallback(async () => {
     try {
       const [hRes, lRes] = await Promise.all([
@@ -36,34 +62,86 @@ export default function App() {
     return () => clearInterval(interval);
   }, [fetchHealthAndList]);
 
+  // Move keyboard focus to the newly active mode's switcher so focus is not
+  // lost when the previous pane becomes inert.
+  const previousMode = useRef(mode);
+  useEffect(() => {
+    if (previousMode.current === mode) return;
+    previousMode.current = mode;
+    const paneName = mode === 'holiday' ? 'holiday' : 'core';
+    const activeButton = document.querySelector<HTMLButtonElement>(
+      `[data-interface-pane="${paneName}"] button[aria-pressed="true"]`
+    );
+    activeButton?.focus({ preventScroll: true });
+  }, [mode]);
+
   const handleLaunchApp = (url?: string) => {
     setPrefillUrl(url);
     setView('app');
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
-  if (view === 'landing') {
-    return (
-      <LandingPage
-        onLaunchApp={handleLaunchApp}
-        telemetry={telemetry}
-        investigationsCount={investigations.length}
-        darkMode={darkMode}
-        onToggleDarkMode={() => setDarkMode((d) => !d)}
-      />
-    );
-  }
+  const modeSwitcher = (
+    <InterfaceModeSwitcher
+      mode={mode}
+      onChange={setMode}
+      variant="modern"
+      darkMode={darkMode}
+    />
+  );
+
+  const isHoliday = mode === 'holiday';
 
   return (
-    <CurveWorkspace
-      onBackToLanding={() => setView('landing')}
-      telemetry={telemetry}
-      investigations={investigations}
-      setInvestigations={setInvestigations}
-      onRefresh={fetchHealthAndList}
-      darkMode={darkMode}
-      onToggleDarkMode={() => setDarkMode((d) => !d)}
-      initialIssueUrl={prefillUrl}
-    />
+    <div className="interface-stack" data-mode={mode}>
+      {/* Core workspace stays mounted so its state and SSE connection survive
+          a switch to Holiday and back. */}
+      <div
+        className="interface-pane"
+        data-interface-pane="core"
+        data-active={!isHoliday}
+        aria-hidden={isHoliday ? true : undefined}
+        inert={isHoliday ? true : undefined}
+      >
+        {view === 'landing' ? (
+          <LandingPage
+            onLaunchApp={handleLaunchApp}
+            telemetry={telemetry}
+            investigationsCount={investigations.length}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((d) => !d)}
+            modeSwitcher={modeSwitcher}
+          />
+        ) : (
+          <CurveWorkspace
+            onBackToLanding={() => setView('landing')}
+            telemetry={telemetry}
+            investigations={investigations}
+            setInvestigations={setInvestigations}
+            onRefresh={fetchHealthAndList}
+            darkMode={darkMode}
+            onToggleDarkMode={() => setDarkMode((d) => !d)}
+            initialIssueUrl={prefillUrl}
+            modeSwitcher={modeSwitcher}
+          />
+        )}
+      </div>
+
+      <div
+        className="interface-pane"
+        data-interface-pane="holiday"
+        data-active={isHoliday}
+        aria-hidden={!isHoliday ? true : undefined}
+        inert={!isHoliday ? true : undefined}
+      >
+        <HolidayShell
+          investigations={investigations}
+          telemetry={telemetry}
+          mode={mode}
+          onModeChange={setMode}
+          onRefresh={fetchHealthAndList}
+        />
+      </div>
+    </div>
   );
 }

@@ -54,6 +54,8 @@ interface CurveWorkspaceProps {
   darkMode: boolean;
   onToggleDarkMode: () => void;
   initialIssueUrl?: string;
+  /** Mode switcher node owned by App.tsx (1998 Holiday / Modern Curve). */
+  modeSwitcher?: React.ReactNode;
 }
 
 const REAL_ISSUE_PRESETS = [
@@ -183,6 +185,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
   darkMode,
   onToggleDarkMode,
   initialIssueUrl,
+  modeSwitcher,
 }) => {
   const [section, setSection] = useState<CurveSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -380,6 +383,14 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
           </span>
           <ChevronDown className="w-3.5 h-3.5 text-white/50 shrink-0" />
         </div>
+        {modeSwitcher ? (
+          <div className="mt-3 px-1">
+            <span className="block px-2 mb-1.5 text-[10px] font-bold tracking-widest uppercase text-white/40">
+              Interface mode
+            </span>
+            {modeSwitcher}
+          </div>
+        ) : null}
       </div>
 
       {/* Nav Groups */}
@@ -543,7 +554,8 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
             </span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="text-[10px] font-mono px-2 py-1 rounded-full bg-[#C4F135]/20 text-[#3F6212] dark:text-[#C4F135] font-bold">
+            {modeSwitcher}
+            <span className="hidden sm:inline text-[10px] font-mono px-2 py-1 rounded-full bg-[#C4F135]/20 text-[#3F6212] dark:text-[#C4F135] font-bold">
               0 Keys · Air-Gapped
             </span>
             <button
