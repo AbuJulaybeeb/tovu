@@ -62,6 +62,17 @@ export default function App() {
     return () => clearInterval(interval);
   }, [fetchHealthAndList]);
 
+  // Shared state update for Holiday investigation submission and SSE state frames.
+  // No second store and no extra polling interval are added.
+  const handleInvestigationChange = useCallback((updated: Investigation) => {
+    setInvestigations((prev) => {
+      const exists = prev.some((item) => item.id === updated.id);
+      return exists
+        ? prev.map((item) => (item.id === updated.id ? updated : item))
+        : [updated, ...prev];
+    });
+  }, []);
+
   // Move keyboard focus to the newly active mode's switcher so focus is not
   // lost when the previous pane becomes inert.
   const previousMode = useRef(mode);
@@ -140,6 +151,7 @@ export default function App() {
           mode={mode}
           onModeChange={setMode}
           onRefresh={fetchHealthAndList}
+          onInvestigationChange={handleInvestigationChange}
         />
       </div>
     </div>
