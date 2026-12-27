@@ -1,5 +1,5 @@
 <div align="center">
-  <img src="./assets/tovu-crest.png" alt="TOVU Crest Logo" width="240" />
+  <img src="./assets/tovu-logo.svg" alt="TOVU logo: a red beetle knitted into a green and cream Nordic sweater swatch" width="260" />
 
   <h1>TOVU</h1>
   <p><strong>AI-Powered Secure Bug Reproduction Agent</strong></p>
@@ -168,7 +168,9 @@ fly sprites checkpoint list -o jibril-raji-qasim -s tovu-runner-base
 ```text
 tovu/
 ├── assets/
-│   └── tovu-crest.png                TOVU heraldic crest logo
+│   ├── tovu-logo.svg                 TOVU knitted-beetle logo (vector source)
+│   ├── tovu-logo.png                 1024px transparent PNG export
+│   └── tovu-crest.png                Previous crest logo
 ├── coordinator/                      Persistent Coordinator Control Plane    (ajdev & bami)
 │   ├── server.ts                     Express 5 REST, SSE & static web server
 │   ├── orchestrator.ts               Job state machine, SSE bus & runner dispatch
