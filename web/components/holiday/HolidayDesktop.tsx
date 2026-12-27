@@ -1,11 +1,9 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Archive,
-  ArrowRight,
   FileSearch,
   FileText,
   LayoutGrid,
-  RefreshCw,
   ShieldCheck,
   Terminal,
   WifiOff,
@@ -18,8 +16,8 @@ import type {
 } from '../../../shared/types.js';
 import { TovuLogo } from '../TovuLogo.js';
 import { InterfaceModeSwitcher, type InterfaceMode } from '../InterfaceModeSwitcher.js';
-import { RetroButton } from './RetroButton.js';
 import { RetroWindow } from './RetroWindow.js';
+import { InvestigationWindow } from './InvestigationWindow.js';
 import { TovuMascot } from './TovuMascot.js';
 import { HolidayWallpaper } from './HolidayWallpaper.js';
 import {
@@ -41,6 +39,8 @@ export interface HolidayDesktopProps {
   onModeChange: (mode: InterfaceMode) => void;
   /** Re-run the existing App.tsx health/list fetch. Does not add polling. */
   onRefresh: () => Promise<void>;
+  /** Write a created or updated investigation into the App-level shared state. */
+  onInvestigationChange: (investigation: Investigation) => void;
 }
 
 export type HolidayDesktopAppId =
@@ -196,83 +196,11 @@ function PlaceholderNote({ children }: { children: React.ReactNode }) {
 interface WindowContentProps {
   investigations: Investigation[];
   telemetry: SandboxTelemetry | null;
-  onModeChange: (mode: InterfaceMode) => void;
   onRefresh: () => Promise<void>;
   refreshing: boolean;
-}
-
-function InvestigationsContent({
-  investigations,
-  onModeChange,
-  onRefresh,
-  refreshing,
-}: WindowContentProps) {
-  const recent = investigations.slice(0, 5);
-
-  return (
-    <div className="holiday-window-content">
-      <div className="holiday-content-head">
-        <div>
-          <p className="retro-eyebrow">Live records</p>
-          <h3 className="retro-heading retro-heading--md">Recent investigations</h3>
-        </div>
-        <span className="retro-badge retro-badge--success">
-          <span className="retro-live-dot" aria-hidden="true" />
-          {investigations.length} total
-        </span>
-      </div>
-
-      {recent.length === 0 ? (
-        <div className="holiday-empty">
-          <FileSearch size={24} aria-hidden="true" />
-          <p>No investigations yet.</p>
-          <span>Start one in TOVU Core. Live records will appear here after the next refresh.</span>
-        </div>
-      ) : (
-        <ul className="holiday-list" aria-label="Recent investigations">
-          {recent.map((inv) => {
-            const verdict = investigationBadge(inv);
-            return (
-              <li key={inv.id} className="holiday-list__row">
-                <div className="holiday-list__main">
-                  <span className="holiday-list__eyebrow">
-                    {inv.repository}#{inv.issueNumber}
-                  </span>
-                  <span className="holiday-list__title">{inv.issueTitle}</span>
-                </div>
-                <span className={`retro-badge${verdict.className}`}>{verdict.text}</span>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-
-      <div className="retro-row">
-        <RetroButton
-          variant="primary"
-          size="sm"
-          icon={<ArrowRight size={14} />}
-          onClick={() => onModeChange('modern')}
-        >
-          Open TOVU Core
-        </RetroButton>
-        <RetroButton
-          variant="secondary"
-          size="sm"
-          icon={<RefreshCw size={14} />}
-          loading={refreshing}
-          onClick={() => void onRefresh()}
-        >
-          {refreshing ? 'Refreshing' : 'Refresh status'}
-        </RetroButton>
-      </div>
-
-      <PlaceholderNote>
-        This is the Issue #14 window shell. The full submission flow and seven-step
-        investigation pipeline arrive in Issue #15.
-      </PlaceholderNote>
-    </div>
-  );
+  onInvestigationChange: (investigation: Investigation) => void;
+  onOpenSecurity: (investigationId: string) => void;
+  focusedSecurityId: string | null;
 }
 
 function TerminalContent({ telemetry }: WindowContentProps) {
@@ -371,11 +299,14 @@ function EvidenceContent({ investigations }: WindowContentProps) {
   );
 }
 
-function SecurityContent({ investigations, telemetry }: WindowContentProps) {
+function SecurityContent({ investigations, telemetry, focusedSecurityId }: WindowContentProps) {
   const flagged = investigations.filter(
     (inv) => inv.securityStatus === 'FLAGGED' || inv.status === 'NEEDS_REVIEW'
   ).length;
   const needsReview = investigations.filter((inv) => inv.status === 'NEEDS_REVIEW').length;
+  const linked = focusedSecurityId
+    ? investigations.find((inv) => inv.id === focusedSecurityId)
+    : undefined;
 
   const coordinator = telemetry?.coordinatorOnline ? 'Online' : telemetry ? 'Offline' : 'Checking…';
   const runner = telemetry?.runnerOnline ? 'Online' : telemetry ? 'Offline' : 'Checking…';
@@ -423,6 +354,63 @@ function SecurityContent({ investigations, telemetry }: WindowContentProps) {
           <span className="holiday-kv__value">{flagged}</span>
         </div>
       </div>
+
+      {focusedSecurityId ? (
+        linked ? (
+          <div className="holiday-evidence-card holiday-security-linked" aria-label="Linked investigation">
+            <span className="holiday-list__eyebrow">
+              Linked from Investigation Centre · {linked.id}
+            </span>
+            <p className="holiday-evidence-card__title">
+              {linked.repository}#{linked.issueNumber} — {linked.issueTitle || 'Untitled issue'}
+            </p>
+            <div className="retro-row">
+              <span className="retro-badge retro-badge--danger">
+                {linked.status.replace(/_/g, ' ')}
+              </span>
+              <span className="retro-badge retro-badge--dark">
+                {linked.securityStatus.replace(/_/g, ' ')}
+              </span>
+              <span className="retro-badge">{linked.securityFlags.length} flags</span>
+            </div>
+            {linked.securityFlags.length > 0 ? (
+              <ul className="holiday-flag-list" aria-label="Linked investigation security flags">
+                {linked.securityFlags.map((flag, index) => (
+                  <li key={`${flag.id}-${flag.category}-${index}`} className="holiday-flag">
+                    <div className="holiday-flag__head">
+                      <span className="retro-badge retro-badge--danger">
+                        {flag.severity.replace(/_/g, ' ')}
+                      </span>
+                      <span className="holiday-flag__category">
+                        {flag.category.replace(/_/g, ' ')}
+                      </span>
+                      {flag.id ? <span className="holiday-flag__id">{flag.id}</span> : null}
+                    </div>
+                    {flag.reason ? <p className="holiday-flag__reason">{flag.reason}</p> : null}
+                    {flag.snippet ? (
+                      <code className="holiday-flag__snippet">{flag.snippet}</code>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="retro-note">
+                No detailed security flags are recorded for this investigation.
+              </p>
+            )}
+            <p className="retro-note">
+              This identifier links the two windows. Approval and quarantine controls remain outside
+              this preview shell.
+            </p>
+          </div>
+        ) : (
+          <div className="holiday-empty holiday-empty--compact">
+            <ShieldCheck size={22} aria-hidden="true" />
+            <p>Linked investigation is not in the current list.</p>
+            <span>Refresh the Investigation Centre to reload it.</span>
+          </div>
+        )
+      ) : null}
 
       <p className="retro-note">
         Values come from the existing App-level <span className="retro-mono">/api/health</span> and
@@ -502,7 +490,16 @@ function VaultContent({ investigations }: WindowContentProps) {
 function renderWindowContent(id: HolidayDesktopAppId, props: WindowContentProps) {
   switch (id) {
     case 'investigations':
-      return <InvestigationsContent {...props} />;
+      return (
+        <InvestigationWindow
+          investigations={props.investigations}
+          refreshing={props.refreshing}
+          historyLoading={props.telemetry === null}
+          onRefresh={props.onRefresh}
+          onInvestigationChange={props.onInvestigationChange}
+          onOpenSecurity={props.onOpenSecurity}
+        />
+      );
     case 'terminal':
       return <TerminalContent {...props} />;
     case 'evidence':
@@ -569,12 +566,14 @@ export function HolidayDesktop({
   mode,
   onModeChange,
   onRefresh,
+  onInvestigationChange,
 }: HolidayDesktopProps) {
   const [windows, setWindows] = useState<WindowMap>({});
   const [draggingId, setDraggingId] = useState<HolidayDesktopAppId | null>(null);
   const [startOpen, setStartOpen] = useState(false);
   const [isCompact, setIsCompact] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [securityFocusId, setSecurityFocusId] = useState<string | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const windowHostRefs = useRef<Partial<Record<HolidayDesktopAppId, HTMLDivElement | null>>>({});
@@ -745,6 +744,15 @@ export function HolidayDesktop({
     []
   );
 
+  const openSecurityForInvestigation = useCallback(
+    (investigationId: string) => {
+      setSecurityFocusId(investigationId);
+      // Reuses the existing window manager: opens, restores, raises and focuses.
+      openApp('security');
+    },
+    [openApp]
+  );
+
   const minimizeWindow = useCallback((id: HolidayDesktopAppId) => {
     setWindows((prev) => {
       const win = prev[id];
@@ -867,9 +875,11 @@ export function HolidayDesktop({
   const contentProps: WindowContentProps = {
     investigations,
     telemetry,
-    onModeChange,
     onRefresh: handleRefresh,
     refreshing,
+    onInvestigationChange,
+    onOpenSecurity: openSecurityForInvestigation,
+    focusedSecurityId: securityFocusId,
   };
 
   const runnerOnline = telemetry?.runnerOnline;
