@@ -18,6 +18,7 @@ import { TovuLogo } from '../TovuLogo.js';
 import { InterfaceModeSwitcher, type InterfaceMode } from '../InterfaceModeSwitcher.js';
 import { RetroWindow } from './RetroWindow.js';
 import { InvestigationWindow } from './InvestigationWindow.js';
+import { LiveTerminalWindow } from './LiveTerminalWindow.js';
 import { TovuMascot } from './TovuMascot.js';
 import { HolidayWallpaper } from './HolidayWallpaper.js';
 import {
@@ -201,6 +202,10 @@ interface WindowContentProps {
   onInvestigationChange: (investigation: Investigation) => void;
   onOpenSecurity: (investigationId: string) => void;
   focusedSecurityId: string | null;
+  selectedInvestigationId: string | null;
+  onOpenTerminal: (investigationId: string) => void;
+  onOpenInvestigationCentre: () => void;
+  onSelectedInvestigationChange: (investigationId: string | null) => void;
 }
 
 function TerminalContent({ telemetry }: WindowContentProps) {
@@ -498,10 +503,19 @@ function renderWindowContent(id: HolidayDesktopAppId, props: WindowContentProps)
           onRefresh={props.onRefresh}
           onInvestigationChange={props.onInvestigationChange}
           onOpenSecurity={props.onOpenSecurity}
+          onSelectedInvestigationChange={props.onSelectedInvestigationChange}
+          onOpenTerminal={props.onOpenTerminal}
         />
       );
     case 'terminal':
-      return <TerminalContent {...props} />;
+      return (
+        <LiveTerminalWindow
+          investigationId={props.selectedInvestigationId}
+          investigations={props.investigations}
+          onInvestigationChange={props.onInvestigationChange}
+          onOpenInvestigationCentre={props.onOpenInvestigationCentre}
+        />
+      );
     case 'evidence':
       return <EvidenceContent {...props} />;
     case 'security':
@@ -574,6 +588,7 @@ export function HolidayDesktop({
   const [isCompact, setIsCompact] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [securityFocusId, setSecurityFocusId] = useState<string | null>(null);
+  const [selectedInvestigationId, setSelectedInvestigationId] = useState<string | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
   const windowHostRefs = useRef<Partial<Record<HolidayDesktopAppId, HTMLDivElement | null>>>({});
@@ -605,6 +620,24 @@ export function HolidayDesktop({
     query.addEventListener?.('change', update);
     return () => query.removeEventListener?.('change', update);
   }, []);
+
+  // Keep the terminal's selected investigation in sync with the shared list.
+  useEffect(() => {
+    if (investigations.length === 0) {
+      setSelectedInvestigationId(null);
+      return;
+    }
+    if (
+      selectedInvestigationId &&
+      !investigations.some((inv) => inv.id === selectedInvestigationId)
+    ) {
+      setSelectedInvestigationId(investigations[0].id);
+      return;
+    }
+    if (!selectedInvestigationId) {
+      setSelectedInvestigationId(investigations[0].id);
+    }
+  }, [investigations, selectedInvestigationId]);
 
   // Stop any active drag on unmount.
   useEffect(() => {
@@ -753,6 +786,14 @@ export function HolidayDesktop({
     [openApp]
   );
 
+  const openTerminalForInvestigation = useCallback(
+    (investigationId: string) => {
+      setSelectedInvestigationId(investigationId);
+      openApp('terminal');
+    },
+    [openApp]
+  );
+
   const minimizeWindow = useCallback((id: HolidayDesktopAppId) => {
     setWindows((prev) => {
       const win = prev[id];
@@ -880,6 +921,10 @@ export function HolidayDesktop({
     onInvestigationChange,
     onOpenSecurity: openSecurityForInvestigation,
     focusedSecurityId: securityFocusId,
+    selectedInvestigationId,
+    onOpenTerminal: openTerminalForInvestigation,
+    onOpenInvestigationCentre: () => openApp('investigations'),
+    onSelectedInvestigationChange: setSelectedInvestigationId,
   };
 
   const runnerOnline = telemetry?.runnerOnline;
