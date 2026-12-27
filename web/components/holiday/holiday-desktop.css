@@ -1155,6 +1155,19 @@
   }
 }
 
+/* Crest branding (Issue #17) */
+.holiday-topbar__brand img,
+.holiday-start-menu__header img,
+.holiday-taskbar__start img {
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.holiday-topbar__brand img {
+  border-radius: 8px;
+  box-shadow: 0 8px 18px -12px rgba(0, 0, 0, 0.75);
+}
+
 /* ==========================================================================
    Investigation Centre (Issue #15)
    ========================================================================== */

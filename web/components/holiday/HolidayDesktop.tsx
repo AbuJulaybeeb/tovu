@@ -14,7 +14,6 @@ import type {
   Investigation,
   SandboxTelemetry,
 } from '../../../shared/types.js';
-import { TovuLogo } from '../TovuLogo.js';
 import { InterfaceModeSwitcher, type InterfaceMode } from '../InterfaceModeSwitcher.js';
 import { RetroWindow } from './RetroWindow.js';
 import { InvestigationWindow } from './InvestigationWindow.js';
@@ -937,7 +936,13 @@ export function HolidayDesktop({
         <header className="holiday-topbar">
           <div className="holiday-topbar__brand">
             <span className="retro-shell-logo">
-              <TovuLogo size={34} />
+              <img
+                src="/tovu-crest-icon.png"
+                alt="TOVU crest"
+                width={34}
+                height={34}
+                className="h-[34px] w-[34px] object-contain"
+              />
             </span>
             <div>
               <p className="holiday-topbar__title">
@@ -1067,7 +1072,13 @@ export function HolidayDesktop({
             aria-label="Start menu"
           >
             <div className="holiday-start-menu__header">
-              <TovuLogo size={28} />
+              <img
+              src="/tovu-crest-icon.png"
+              alt="TOVU crest"
+              width={28}
+              height={28}
+              className="h-7 w-7 object-contain"
+            />
               <div>
                 <p className="holiday-start-menu__title">
                   tovu<span className="retro-shell-title-dot">.</span> Holiday
@@ -1119,7 +1130,14 @@ export function HolidayDesktop({
             aria-expanded={startOpen}
             aria-controls="holiday-start-menu"
           >
-            <LayoutGrid size={16} aria-hidden="true" />
+            <img
+              src="/tovu-crest-icon.png"
+              alt=""
+              width={16}
+              height={16}
+              aria-hidden="true"
+              className="h-4 w-4 object-contain"
+            />
             <span>Start</span>
           </button>
 

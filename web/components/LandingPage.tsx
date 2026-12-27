@@ -291,6 +291,14 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         />
 
         <div className="relative mx-auto max-w-5xl text-center space-y-7">
+          <img
+            src="/tovu-crest.png"
+            alt="TOVU crest"
+            width={160}
+            height={160}
+            loading="eager"
+            className="mx-auto h-24 w-24 sm:h-32 sm:w-32 object-contain drop-shadow-[0_24px_48px_rgba(196,241,53,0.28)]"
+          />
           <div
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold tracking-wide ${
               darkMode
