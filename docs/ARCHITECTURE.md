@@ -20,10 +20,11 @@ TOVU enforces a strict **Control Plane vs. Execution Plane** boundary across two
    - **Never executes untrusted repository code or generated tests locally.**
 
 2. **Isolated Runner Sprite (`tovu-runner-base` — Execution Plane):**
-   - Runs `runner/server.ts` + `runner/sandbox.ts` + `runner/net-guard.cjs` inside a hardware-isolated Linux Fly.io Sprite (verified Node `v26.10.0`, baseline checkpoint `v1`).
+   - Runs `runner/server.ts` + `runner/sandbox.ts` + `runner/net-guard.cjs` inside a hardware-isolated Linux Fly.io Sprite (verified Node `v26.10.0`), deployed by `infra/deploy-runner.sh`.
    - Unpacks npm tarballs with a pure-Node USTAR `.tar.gz` extractor (zero external `tar` dependency), executes tests in a stripped-env child process with `net-guard.cjs` blocking outbound network & privileged APIs, and enforces strict timeout and output byte caps.
    - Holds **zero third-party API keys** and **zero Fly.io Sprites Connector Access Policies**, locked behind host-enforced egress network policies.
-   - Restored to clean checkpoint `v1` (`~300ms`) after every investigation, with `cleanupStatus` (`CONFIRMED` | `FAILED`) tracked independently from the bug verdict.
+   - On the Sprite, each run also gets its own network, PID and mount namespaces as `nobody` with no capabilities (`RUNNER_ISOLATION=namespace`). `net-guard.cjs` is in-process and is not a security boundary by itself.
+   - Restores its own clean checkpoint after every job (typically 3–8s), with `cleanupStatus` (`CONFIRMED` | `FAILED`) tracked independently from the bug verdict.
 
 ---
 
@@ -108,7 +109,8 @@ stateDiagram-v2
 | **Compute Isolation** | Hardware-isolated Linux microVMs | `tovu-coordinator` and `tovu-runner-base` live as separate Sprites in `jibril-raji-qasim`. |
 | **Credential Isolation** | Sprites Connector Gateway | Org-level credentials injected by the Fly.io gateway (`GITHUB_CONNECTOR_URL`, `AI_CONNECTOR_URL`, `BOX_CONNECTOR_URL`, `PINECONE_CONNECTOR_URL`). **`tovu-runner-base` has zero connectors.** |
 | **Network Isolation** | Dual Air-Gap (Host Egress Policy + `runner/net-guard.cjs`) | Because the Coordinator fetches npm tarballs ahead of time, `tovu-runner-base` can block all outbound internet domains & private IPs at the host level while `net-guard.cjs` also records blocked socket/fetch attempts in-process. |
-| **State Hygiene** | Checkpoints & Restores (~300ms) | Clean baseline checkpoint `v1` (`verified-clean-baseline`) on `tovu-runner-base` restored via `fly sprites restore --yes v1` / `@fly/sprites`. |
+| **Runner Access** | Service grant `coordinator-to-runner` | Only `tovu-coordinator` may call the Runner's `http` service, and it must also send `RUNNER_SHARED_SECRET`. |
+| **State Hygiene** | Checkpoint restore after every job (typically 3–8s) | The Runner restores `RUNNER_CHECKPOINT_ID` through its Sprite control socket, so no Fly token is stored anywhere. The Coordinator reports `CONFIRMED` only when a new Runner process answers from that checkpoint with the job's on-disk marker gone. Jobs run one at a time, because a restore restarts the Sprite. A checkpoint includes the service definition, so the Runner is registered before it is snapshotted. |
 | **Resource Limits** | Hard execution budgets | Per-run timeout (`RUNNER_TIMEOUT_MS`), stripped env (`envKeysCount = 0`), and bounded `stdout`/`stderr` byte cap (`RUNNER_MAX_OUTPUT_BYTES`). |
 | **Live Web Hosting** | Fly Machines (`tovu-coordinator-api`) + Coordinator Sprite | Built Vite SPA (`dist/web`) served directly alongside `/api/*` by Express 5 on port `8080`, auto-deployed via `.github/workflows/fly-deploy.yml`. |
 

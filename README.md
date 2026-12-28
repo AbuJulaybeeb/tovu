@@ -57,7 +57,7 @@ TOVU combines two tightly integrated engines into one controlled split-trust inv
 | **3. Tarball Prep & Test Gen** | `coordinator/analyzer.ts` generates a minimal JS test and `connectors/npm.ts` downloads npm tarballs on the Coordinator. | AI has zero direct execution authority; downloading packages on the Coordinator lets the Runner stay **100% offline**. |
 | **4. Isolated Execution** | Approved test runs inside `tovu-runner-base` (3 clean runs on `reportedVersion` + 3 clean runs on `latestVersion`). | Runner has **zero third-party credentials**, **zero Sprites Connectors**, host-enforced egress lockdown + `net-guard.cjs`, and strict timeout/output caps. |
 | **5. Deterministic Verdict** | `coordinator/verdict.ts` evaluates all runs strictly via deterministic rules (`REPRODUCED`, `NOT_REPRODUCED`, `UNCLEAR`). | AI explains evidence and drafts replies, but **never invents the verdict**. |
-| **6. Evidence & Cleanup** | Plain-text logs, version comparison, Pinecone duplicate hints, Box export, and draft reply are delivered; Runner restores clean checkpoint `v1` (~300ms). | Independent `cleanupStatus` (`CONFIRMED` | `FAILED`) guarantees zero residual state between investigations. |
+| **6. Evidence & Cleanup** | Plain-text logs, version comparison, Pinecone duplicate hints, Box export, and draft reply are delivered; Runner restores its clean Sprite checkpoint (typically 3–8s). | Independent `cleanupStatus` (`CONFIRMED` | `FAILED`) is confirmed only after the Coordinator sees a restored Runner. |
 
 ---
 
@@ -117,7 +117,7 @@ TOVU delivers practical maintainer ergonomics alongside a memorable hackathon id
 | :--- | :--- |
 | **Frontend** | Vite 6, React 19, TypeScript, Tailwind CSS v4, Lucide Icons |
 | **Coordinator Backend** | Node.js (≥ 24.0.0), Express 5, Built-in `node:sqlite` (WAL), Zod, Server-Sent Events (SSE) |
-| **Sandbox Infrastructure** | Fly.io Sprites (`tovu-coordinator` & `tovu-runner-base`, checkpoint `v1`), pure-Node USTAR extractor, `runner/net-guard.cjs`, Fly Machines (`tovu-coordinator-api`) |
+| **Sandbox Infrastructure** | Fly.io Sprites (`tovu-coordinator` & `tovu-runner-base`, checkpoint restore per job), pure-Node USTAR extractor, `runner/net-guard.cjs`, Fly Machines (`tovu-coordinator-api`) |
 | **Secure Integrations** | Fly.io Sprites Connectors — Pluggable AI Model, GitHub API, **Pinecone** (duplicate memory), **Box** (evidence vault) |
 | **Testing & Quality** | Vitest (`npm test`), TypeScript strict check (`npm run lint`) |
 
@@ -153,7 +153,7 @@ npm run build           # Production Vite bundle (dist/web)
 
 - **Live Web & Coordinator App (Fly Machines):** https://tovu-coordinator-api.fly.dev/ (`GET /health`, `GET /api/health`)
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
-- **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`, clean baseline checkpoint `v1`)
+- **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`; `v1` is the empty baseline, `infra/deploy-runner.sh` snapshots the current one)
 
 ```bash
 fly auth login
@@ -199,6 +199,7 @@ tovu/
 │           ├── EvidenceWindow.tsx    Verdict banner, 3x matrix & duplicates  (kb)
 │           ├── SecurityWindow.tsx    Threat flags, Approve/Quarantine, audit (kb)
 │           └── VaultWindow.tsx       History, Markdown, Box export & reply   (kb)
+├── infra/                            Sprite deploy scripts, egress policy & live checks (ajdev)
 ├── shared/types.ts                   Canonical TypeScript API & SSE types
 ├── tests/tovu.test.ts                Vitest security, verdict & sandbox tests
 ├── fixtures/                         10 curated JS bug & security test cases (bami & kb)

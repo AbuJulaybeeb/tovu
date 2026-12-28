@@ -51,7 +51,7 @@ export type CleanupStatus = 'PENDING' | 'CONFIRMED' | 'FAILED';
   "runnerOnline": true,
   "runnerNetworkBlocked": true,
   "runnerEnvKeysCount": 0,
-  "lastCheckpointId": "v1",
+  "lastCheckpointId": "v5",
   "lastCleanupAt": "2026-12-26T08:00:00.000Z",
   "totalRunsCompleted": 3,
   "connectors": {
@@ -147,7 +147,7 @@ Streams real-time persisted history on connect (supporting seamless reconnection
   "reportedRuns": { "version": "7.5.1", "label": "reported", "totalRuns": 3, "bugReproducedCount": 3, "attempts": [] },
   "latestRuns": { "version": "7.6.3", "label": "latest", "totalRuns": 3, "bugReproducedCount": 0, "attempts": [] },
   "cleanupStatus": "CONFIRMED",
-  "cleanupCheckpointId": "v1",
+  "cleanupCheckpointId": "v5",
   "suggestedReply": "...",
   "markdownReport": "# TOVU Investigation Report..."
 }
@@ -189,6 +189,10 @@ Exports the Markdown investigation report to Box (`Tovu/Investigations/` or `Tov
   "investigation": { "id": "TOVU-001" }
 }
 ```
+
+---
+
+> `cleanupCheckpointId` and `lastCheckpointId` are real Sprite checkpoint IDs, or `null` when the Runner has no checkpoint configured (local dev, embedded mode) and only wipes its workspaces.
 
 ---
 
