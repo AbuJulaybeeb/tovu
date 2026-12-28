@@ -138,14 +138,18 @@ export interface RunnerJobResponse {
   investigationId: string;
   reportedRuns: VersionRunSummary;
   latestRuns: VersionRunSummary | null;
+  /** Per-run workspaces were wiped. With a checkpoint, the Coordinator also verifies the restore. */
   cleanupConfirmed: boolean;
-  cleanupCheckpointId: string;
+  /** Sprite checkpoint the Runner restores after this job, or null when it only wipes workspaces. */
+  cleanupCheckpointId: string | null;
+  /** Runner process that ran the job; a different one must answer once the restore is done. */
+  runnerInstanceId?: string;
   runnerIsolation: {
     networkBlocked: boolean;
     envKeysCount: number;
     sandboxUser: string;
+    isolationMode: 'namespace' | 'process';
     maxOutputBytes: number;
-    checkpointRestoredAt: string;
   };
 }
 
