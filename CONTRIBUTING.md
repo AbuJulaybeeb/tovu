@@ -14,7 +14,7 @@ Each team member works on a dedicated branch off `main` and opens focused Pull R
 | **Jibril Raji Qasim (`ajdev`)** | [@AbuJulaybeeb](https://github.com/AbuJulaybeeb) | `ajdev` | **Project Lead, Fly.io Sprites Infrastructure & Backend Lead** — Fly.io org (`jibril-raji-qasim`), `tovu-coordinator` & `tovu-runner-base` Sprites, Egress Lockdown, Checkpoint Restores (`v1`), Live Runner Sprite Wiring, Connector Gateway Dashboard & Fly Deployment |
 | **Ibrahim Bamidele. S (`bami`)** | [@bamiebot-maker](https://github.com/bamiebot-maker) | `bami` | **Backend, AI Intelligence & Connectors Engineer** — Core Coordinator (`coordinator/`), `node:sqlite` DB, Security Inspector, AI Analyzer, Deterministic Verdict Engine, Air-Gapped Runner (`runner/`), Curated Fixtures & Live Fly.io Sprites Connectors (Box, Pinecone, AI, GitHub) |
 | **Jemimah Ekong (`jem`)** | [@JemimahEkong](https://github.com/JemimahEkong) | `jem` | **Frontend Engineer (1998 Holiday Desktop OS, Core Windows & Demo Video)** — Dual-Mode Switcher (`Modern ↔ 1998 Holiday OS`), Retro Window Shell, Holiday Wallpaper, Taskbar/Clock, Animated Ugly-Sweater Mascot, Modular `InvestigationWindow` & `LiveTerminalWindow`, 90-Second Demo Video |
-| **Abdulkabir Yahaya (`kb`)** | [@AIRA-STACK](https://github.com/AIRA-STACK) | `kb` | **Frontend Engineer (Evidence, Security, Vault Windows & E2E Validation)** — Modular `EvidenceWindow`, `SecurityWindow` (`approve`/`quarantine`), `VaultWindow` (History, Box Export, Copyable Reply), Frontend XSS/Contract Tests & Day 5 Real-World 10-Issue Validation |
+| **Abdulkabir Yahaya (`kb`)** | [@Dev-Dayo20](https://github.com/Dev-Dayo20) | `kb` | **Frontend Engineer (Evidence, Security, Vault Windows & E2E Validation)** — Modular `EvidenceWindow`, `SecurityWindow` (`approve`/`quarantine`), `VaultWindow` (History, Box Export, Copyable Reply), Frontend XSS/Contract Tests & Day 5 Real-World 10-Issue Validation |
 
 > **Golden Rule:** Read [`docs/API_CONTRACT.md`](./docs/API_CONTRACT.md) and [`shared/types.ts`](./shared/types.ts) before changing API payloads. Run `npm run lint && npm test && npm run build` before opening any PR.
 
@@ -73,7 +73,7 @@ Each team member works on a dedicated branch off `main` and opens focused Pull R
 
 ---
 
-### Track D — `kb` (`@AIRA-STACK`) · Branch: `kb`
+### Track D — `kb` (`@Dev-Dayo20`) · Branch: `kb`
 **Scope:** Frontend Engineer — Modular Evidence, Security & Vault Windows + XSS/Contract Tests + Day 5 Validation (Theme A)
 
 | Issue | Task | Target | Status / Dependency | Depends On / Blocks Whom | Definition of Done |
