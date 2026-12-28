@@ -1,4 +1,4 @@
-import { buildGatewayEndpoint, normalizeGatewayBaseUrl } from './gateway.js';
+import { buildGatewayEndpoint, isValidGatewayUrl, normalizeGatewayBaseUrl } from './gateway.js';
 
 export interface ParsedGitHubIssueUrl {
   owner: string;
@@ -43,7 +43,9 @@ export function parseGitHubIssueUrl(rawUrl: string): ParsedGitHubIssueUrl {
 }
 
 function getGitHubBaseAndHeaders(): { baseUrl: string; headers: Record<string, string> } {
-  const connectorUrl = process.env.GITHUB_CONNECTOR_URL?.trim();
+  const connectorUrl = isValidGatewayUrl(process.env.GITHUB_CONNECTOR_URL)
+    ? process.env.GITHUB_CONNECTOR_URL!.trim()
+    : '';
   const token = process.env.GITHUB_TOKEN?.trim();
 
   const headers: Record<string, string> = {
@@ -64,7 +66,7 @@ function getGitHubBaseAndHeaders(): { baseUrl: string; headers: Record<string, s
 }
 
 export function getGitHubConnectorMode(): 'connector' | 'token' | 'public-api' {
-  if (process.env.GITHUB_CONNECTOR_URL?.trim()) return 'connector';
+  if (isValidGatewayUrl(process.env.GITHUB_CONNECTOR_URL)) return 'connector';
   if (process.env.GITHUB_TOKEN?.trim()) return 'token';
   return 'public-api';
 }
@@ -100,7 +102,10 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
   let comments: string[] = [];
   try {
     const commentsRes = await fetch(
-      `${baseUrl}/repos/${parsed.owner}/${parsed.repo}/issues/${parsed.issueNumber}/comments?per_page=5`,
+      buildGatewayEndpoint(
+        baseUrl,
+        `/repos/${parsed.owner}/${parsed.repo}/issues/${parsed.issueNumber}/comments?per_page=5`
+      ),
       { headers, signal: AbortSignal.timeout(8000) }
     );
     if (commentsRes.ok) {
@@ -114,10 +119,13 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
   // Try to read package.json from repository root to confirm JavaScript/npm package name
   let repoPackageName: string | null = null;
   try {
-    const pkgRes = await fetch(`${baseUrl}/repos/${parsed.owner}/${parsed.repo}/contents/package.json`, {
-      headers,
-      signal: AbortSignal.timeout(8000),
-    });
+    const pkgRes = await fetch(
+      buildGatewayEndpoint(baseUrl, `/repos/${parsed.owner}/${parsed.repo}/contents/package.json`),
+      {
+        headers,
+        signal: AbortSignal.timeout(8000),
+      }
+    );
     if (pkgRes.ok) {
       const pkgData = (await pkgRes.json()) as { content?: string; encoding?: string };
       if (pkgData.content && pkgData.encoding === 'base64') {

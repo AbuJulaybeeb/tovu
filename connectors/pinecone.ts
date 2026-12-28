@@ -1,9 +1,9 @@
 import type { DuplicateMatch, Investigation } from '../shared/types.js';
-import { buildGatewayEndpoint } from './gateway.js';
+import { buildGatewayEndpoint, isValidGatewayUrl } from './gateway.js';
 
 export function getPineconeConnectorMode(): 'connector' | 'api-key' | 'local-semantic' {
-  if (process.env.PINECONE_CONNECTOR_URL?.trim()) return 'connector';
-  if (process.env.PINECONE_API_KEY?.trim() && process.env.PINECONE_INDEX_HOST?.trim()) {
+  if (isValidGatewayUrl(process.env.PINECONE_CONNECTOR_URL)) return 'connector';
+  if (process.env.PINECONE_API_KEY?.trim() && isValidGatewayUrl(process.env.PINECONE_INDEX_HOST)) {
     return 'api-key';
   }
   return 'local-semantic';
@@ -50,9 +50,13 @@ export async function findPotentialDuplicates(
   const queryText = `${current.repository} ${current.issueTitle} ${current.issueBody.slice(0, 1200)}`;
   const queryVec = buildSemanticVector(queryText);
 
-  const connectorUrl = process.env.PINECONE_CONNECTOR_URL?.trim();
+  const connectorUrl = isValidGatewayUrl(process.env.PINECONE_CONNECTOR_URL)
+    ? process.env.PINECONE_CONNECTOR_URL!.trim()
+    : '';
   const apiKey = process.env.PINECONE_API_KEY?.trim();
-  const indexHost = process.env.PINECONE_INDEX_HOST?.trim();
+  const indexHost = isValidGatewayUrl(process.env.PINECONE_INDEX_HOST)
+    ? process.env.PINECONE_INDEX_HOST!.trim()
+    : '';
 
   if (connectorUrl || (apiKey && indexHost)) {
     try {
@@ -101,8 +105,13 @@ export async function findPotentialDuplicates(
             source: 'pinecone' as const,
           }));
       }
-    } catch {
-      // Fall through cleanly to local semantic memory
+      if (!res.ok) {
+        console.warn(`[TOVU Pinecone] query returned HTTP ${res.status}; falling back to local semantic memory`);
+      }
+    } catch (err) {
+      console.warn(
+        `[TOVU Pinecone] query failed (${err instanceof Error ? err.message : 'unknown error'}); falling back to local semantic memory`
+      );
     }
   }
 
@@ -129,9 +138,13 @@ export async function findPotentialDuplicates(
 }
 
 export async function indexInvestigationInPinecone(inv: Investigation): Promise<void> {
-  const connectorUrl = process.env.PINECONE_CONNECTOR_URL?.trim();
+  const connectorUrl = isValidGatewayUrl(process.env.PINECONE_CONNECTOR_URL)
+    ? process.env.PINECONE_CONNECTOR_URL!.trim()
+    : '';
   const apiKey = process.env.PINECONE_API_KEY?.trim();
-  const indexHost = process.env.PINECONE_INDEX_HOST?.trim();
+  const indexHost = isValidGatewayUrl(process.env.PINECONE_INDEX_HOST)
+    ? process.env.PINECONE_INDEX_HOST!.trim()
+    : '';
   if (!connectorUrl && !(apiKey && indexHost)) return;
 
   const text = `${inv.repository} ${inv.issueTitle} ${inv.issueBody.slice(0, 1200)}`;
