@@ -1,4 +1,5 @@
 import type { GitHubIssueData } from '../connectors/github.js';
+import { buildGatewayEndpoint } from '../connectors/gateway.js';
 
 export interface AnalyzedIssue {
   analysisMode: 'llm' | 'deterministic';
@@ -99,9 +100,9 @@ async function analyzeWithLLM(issue: GitHubIssueData): Promise<AnalyzedIssue | n
   const apiKey = process.env.AI_API_KEY?.trim();
   if (!connectorUrl && !apiKey) return null;
 
-  const baseUrl = connectorUrl
-    ? connectorUrl.replace(/\/$/, '')
-    : (process.env.AI_BASE_URL || 'https://api.openai.com/v1').replace(/\/$/, '');
+  const endpoint = connectorUrl
+    ? buildGatewayEndpoint(connectorUrl, '/v1/chat/completions')
+    : buildGatewayEndpoint(process.env.AI_BASE_URL || 'https://api.openai.com/v1', '/chat/completions');
   const model = process.env.AI_MODEL || 'gpt-4o-mini';
 
   const systemPrompt = [
@@ -131,7 +132,7 @@ async function analyzeWithLLM(issue: GitHubIssueData): Promise<AnalyzedIssue | n
     headers.Authorization = `Bearer ${apiKey}`;
   }
 
-  const res = await fetch(`${baseUrl}/chat/completions`, {
+  const res = await fetch(endpoint, {
     method: 'POST',
     headers,
     body: JSON.stringify({
