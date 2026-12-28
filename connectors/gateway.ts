@@ -8,6 +8,16 @@
  * When a connector URL is active, callers must NEVER attach raw API keys or Bearer tokens.
  */
 
+export function isValidGatewayUrl(rawUrl: string | undefined): boolean {
+  if (!rawUrl?.trim()) return false;
+  try {
+    const parsed = new URL(rawUrl.trim());
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
 export function normalizeGatewayBaseUrl(rawUrl: string): string {
   const trimmed = rawUrl.trim().replace(/\/+$/, '');
   const parsed = new URL(trimmed);
@@ -17,21 +27,9 @@ export function normalizeGatewayBaseUrl(rawUrl: string): string {
   return trimmed;
 }
 
-export function isSpritesGatewayUrl(rawUrl: string | undefined): boolean {
-  if (!rawUrl?.trim()) return false;
-  try {
-    const parsed = new URL(rawUrl.trim());
-    const isSpritesHost =
-      parsed.hostname === 'sprite.internal' || parsed.hostname === 'api.sprites.dev';
-    return isSpritesHost && parsed.pathname.includes('/v1/gateway/');
-  } catch {
-    return false;
-  }
-}
-
 /**
  * Joins a gateway base URL and relative API path without duplicating overlapping suffixes
- * (e.g. if AI_CONNECTOR_URL already ends in /v1 and path starts with /v1/chat/completions).
+ * (e.g. if a base URL already ends in /v1 and path starts with /v1/chat/completions).
  */
 export function buildGatewayEndpoint(baseUrl: string, apiPath: string): string {
   const cleanBase = normalizeGatewayBaseUrl(baseUrl);

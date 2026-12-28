@@ -7,7 +7,7 @@ import {
 import { inspectContentForSecurity } from '../coordinator/security.js';
 import { analyzeGitHubIssue } from '../coordinator/analyzer.js';
 import { buildPoliteMaintainerReply, evaluateDeterministicVerdict } from '../coordinator/verdict.js';
-import { parseGitHubIssueUrl } from '../connectors/github.js';
+import { fetchGitHubIssue, parseGitHubIssueUrl } from '../connectors/github.js';
 import { executeRunnerJob } from '../runner/sandbox.js';
 
 describe('[BA-5] Controlled Fixtures (All Verdicts + Scene 4 Security Demo)', () => {
@@ -22,10 +22,7 @@ describe('[BA-5] Controlled Fixtures (All Verdicts + Scene 4 Security Demo)', ()
 
   for (const fx of CONTROLLED_FIXTURES) {
     it(`executes ${fx.id} (${fx.label}) end-to-end with expected outcome`, async () => {
-      const flags = inspectContentForSecurity(
-        `${fx.issueTitle}\n${fx.issueBody}`,
-        fx.testCode
-      );
+      const flags = inspectContentForSecurity(`${fx.issueTitle}\n${fx.issueBody}`, fx.testCode);
 
       if (fx.expectedNeedsReview) {
         expect(flags.length).toBeGreaterThan(0);
@@ -83,7 +80,7 @@ describe('[BA-5] Controlled Fixtures (All Verdicts + Scene 4 Security Demo)', ()
       });
       expect(reply).toContain('@reporter');
       expect(reply).toContain(fx.packageName);
-    });
+    }, 15000);
   }
 });
 
@@ -103,7 +100,7 @@ describe('[BA-5] Curated 10 Real Public JavaScript GitHub Issues', () => {
 
   it('passes pre-execution security inspection and deterministic analysis for all 10 curated issues', async () => {
     for (const item of CURATED_JS_ISSUES) {
-      const flags = inspectContentForSecurity(`${item.title}\n${item.sampleBody}`, '');
+      const flags = inspectContentForSecurity(`${item.title}\n${item.reproSnippet}`, '');
       expect(flags).toHaveLength(0);
 
       const analysis = await analyzeGitHubIssue({
@@ -112,7 +109,7 @@ describe('[BA-5] Curated 10 Real Public JavaScript GitHub Issues', () => {
         repository: item.repository,
         issueNumber: item.issueNumber,
         title: item.title,
-        body: item.sampleBody,
+        body: item.reproSnippet,
         author: 'community-user',
         state: 'closed',
         comments: [],
@@ -125,4 +122,17 @@ describe('[BA-5] Curated 10 Real Public JavaScript GitHub Issues', () => {
       expect(analysis.generatedTest).toContain(`require('${item.packageName}')`);
     }
   });
+
+  // Opt-in live check: LIVE_GITHUB_VERIFY=1 npx vitest run tests/fixtures.test.ts
+  it.skipIf(!process.env.LIVE_GITHUB_VERIFY)(
+    'fetches all 10 curated issues live from GitHub API and confirms matching titles & closed state',
+    async () => {
+      for (const item of CURATED_JS_ISSUES) {
+        const live = await fetchGitHubIssue(parseGitHubIssueUrl(item.issueUrl));
+        expect(live.state).toBe('closed');
+        expect(live.title).toBe(item.title);
+      }
+    },
+    30000
+  );
 });

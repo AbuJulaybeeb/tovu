@@ -2,10 +2,10 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { BoxExportRecord, Investigation } from '../shared/types.js';
-import { buildGatewayEndpoint } from './gateway.js';
+import { buildGatewayEndpoint, isValidGatewayUrl } from './gateway.js';
 
 export function getBoxConnectorMode(): 'connector' | 'token' | 'local-vault' {
-  if (process.env.BOX_CONNECTOR_URL?.trim()) return 'connector';
+  if (isValidGatewayUrl(process.env.BOX_CONNECTOR_URL)) return 'connector';
   if (process.env.BOX_ACCESS_TOKEN?.trim()) return 'token';
   return 'local-vault';
 }
@@ -78,7 +78,9 @@ export async function exportInvestigationToBox(inv: Investigation): Promise<BoxE
   const fileName = `${inv.id}-${inv.repository.replace('/', '-')}-issue-${inv.issueNumber}.md`;
   const markdown = buildInvestigationMarkdownReport(inv);
 
-  const connectorUrl = process.env.BOX_CONNECTOR_URL?.trim();
+  const connectorUrl = isValidGatewayUrl(process.env.BOX_CONNECTOR_URL)
+    ? process.env.BOX_CONNECTOR_URL!.trim()
+    : '';
   const accessToken = process.env.BOX_ACCESS_TOKEN?.trim();
   const parentFolderId =
     (isQuarantine ? process.env.BOX_QUARANTINE_FOLDER_ID : process.env.BOX_FOLDER_ID) || '0';

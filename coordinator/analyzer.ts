@@ -1,5 +1,5 @@
 import type { GitHubIssueData } from '../connectors/github.js';
-import { buildGatewayEndpoint } from '../connectors/gateway.js';
+import { buildGatewayEndpoint, isValidGatewayUrl } from '../connectors/gateway.js';
 
 export interface AnalyzedIssue {
   analysisMode: 'llm' | 'deterministic';
@@ -14,7 +14,7 @@ export interface AnalyzedIssue {
 }
 
 export function getAiConnectorMode(): 'connector' | 'api-key' | 'deterministic-parser' {
-  if (process.env.AI_CONNECTOR_URL?.trim()) return 'connector';
+  if (isValidGatewayUrl(process.env.AI_CONNECTOR_URL)) return 'connector';
   if (process.env.AI_API_KEY?.trim()) return 'api-key';
   return 'deterministic-parser';
 }
@@ -96,13 +96,16 @@ function wrapUserSnippetInHarness(packageName: string, snippet: string): string 
 }
 
 async function analyzeWithLLM(issue: GitHubIssueData): Promise<AnalyzedIssue | null> {
-  const connectorUrl = process.env.AI_CONNECTOR_URL?.trim();
+  const connectorUrl = isValidGatewayUrl(process.env.AI_CONNECTOR_URL)
+    ? process.env.AI_CONNECTOR_URL!.trim()
+    : '';
   const apiKey = process.env.AI_API_KEY?.trim();
   if (!connectorUrl && !apiKey) return null;
 
+  const chatPath = process.env.AI_CHAT_PATH?.trim() || '/chat/completions';
   const endpoint = connectorUrl
-    ? buildGatewayEndpoint(connectorUrl, '/v1/chat/completions')
-    : buildGatewayEndpoint(process.env.AI_BASE_URL || 'https://api.openai.com/v1', '/chat/completions');
+    ? buildGatewayEndpoint(connectorUrl, chatPath)
+    : buildGatewayEndpoint(process.env.AI_BASE_URL || 'https://api.openai.com/v1', chatPath);
   const model = process.env.AI_MODEL || 'gpt-4o-mini';
 
   const systemPrompt = [
@@ -209,8 +212,10 @@ export async function analyzeGitHubIssue(
         reportedVersion: overrides?.reportedVersion?.trim() || llmResult.reportedVersion,
       };
     }
-  } catch {
-    // Fall through to deterministic parser if LLM call fails transiently
+  } catch (err) {
+    console.warn(
+      `[TOVU AI] LLM analysis failed (${err instanceof Error ? err.message : 'unknown error'}); falling back to deterministic parser`
+    );
   }
 
   // Deterministic issue parser (no LLM key required)

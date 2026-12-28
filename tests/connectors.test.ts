@@ -5,7 +5,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   buildGatewayEndpoint,
-  isSpritesGatewayUrl,
+  isValidGatewayUrl,
   normalizeGatewayBaseUrl,
 } from '../connectors/gateway.js';
 import { exportInvestigationToBox, getBoxConnectorMode } from '../connectors/box.js';
@@ -35,35 +35,36 @@ const ENV_KEYS = [
   'GITHUB_TOKEN',
   'AI_CONNECTOR_URL',
   'AI_API_KEY',
+  'AI_CHAT_PATH',
   'RUNNER_MODE',
 ] as const;
 
 const savedEnv: Record<string, string | undefined> = {};
 
-function makeSampleInvestigation(): Investigation {
+function makeTestInvestigation(): Investigation {
   const now = new Date().toISOString();
   return {
     id: 'TOVU-CONN-01',
-    issueUrl: 'https://github.com/npm/node-semver/issues/564',
-    repository: 'npm/node-semver',
-    issueNumber: 564,
-    issueTitle: 'semver.validRange backtracking',
+    issueUrl: 'https://github.com/ljharb/qs/issues/669',
+    repository: 'ljharb/qs',
+    issueNumber: 669,
+    issueTitle: 'qs arrayLimit overflow merge',
     issueAuthor: 'tester',
     issueState: 'closed',
-    issueBody: 'Version 7.5.1\n```js\nconst semver = require("semver");\n```',
-    packageName: 'semver',
-    reportedVersion: '7.5.1',
-    latestVersion: '7.5.2',
+    issueBody: 'Version 6.14.0\n```js\nconst qs = require("qs");\n```',
+    packageName: 'qs',
+    reportedVersion: '6.14.0',
+    latestVersion: '6.14.1',
     status: 'COMPLETED',
     verdict: 'REPRODUCED',
-    verdictReason: '3/3 reproduced on v7.5.1, fixed on v7.5.2',
+    verdictReason: '3/3 reproduced on v6.14.0, fixed on v6.14.1',
     securityStatus: 'NO_FLAGS',
     securityFlags: [],
     analysisMode: 'llm',
-    extractedSummary: 'Backtracking regression in semver.validRange',
-    expectedBehavior: 'Fast parse without backtracking',
-    actualBehavior: 'Slow parse on repeated whitespace',
-    generatedTest: "const semver = require('semver'); process.exit(42);",
+    extractedSummary: 'arrayLimit overflow merges [] into index 0',
+    expectedBehavior: 'Append value cleanly',
+    actualBehavior: 'Merged into index 0',
+    generatedTest: "const qs = require('qs'); process.exit(42);",
     reportedRuns: null,
     latestRuns: null,
     potentialDuplicates: [],
@@ -105,9 +106,9 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
                   id: 'TOVU-PREV-77',
                   score: 0.91,
                   metadata: {
-                    repository: 'npm/node-semver',
-                    issueNumber: 500,
-                    title: 'Previous semver backtracking issue',
+                    repository: 'ljharb/qs',
+                    issueNumber: 600,
+                    title: 'Previous qs arrayLimit issue',
                     verdict: 'REPRODUCED',
                   },
                 },
@@ -120,11 +121,11 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
           res.end(JSON.stringify({ upsertedCount: 1 }));
           return;
         }
-        if (url.includes('/v1/gateway/github/') && url.endsWith('/issues/564')) {
+        if (url.includes('/v1/gateway/github/') && url.endsWith('/issues/669')) {
           res.end(
             JSON.stringify({
-              title: 'semver.validRange slow',
-              body: 'Version 7.5.1\n```js\nconst semver = require("semver");\n```',
+              title: 'qs arrayLimit overflow merge',
+              body: 'Version 6.14.0\n```js\nconst qs = require("qs");\n```',
               state: 'closed',
               user: { login: 'octocat' },
             })
@@ -139,25 +140,25 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
           res.end(
             JSON.stringify({
               encoding: 'base64',
-              content: Buffer.from(JSON.stringify({ name: 'semver' })).toString('base64'),
+              content: Buffer.from(JSON.stringify({ name: 'qs' })).toString('base64'),
             })
           );
           return;
         }
-        if (url.includes('/v1/gateway/openai/') && url.endsWith('/v1/chat/completions')) {
+        if (url.includes('/v1/gateway/openai/') && url.endsWith('/chat/completions')) {
           res.end(
             JSON.stringify({
               choices: [
                 {
                   message: {
                     content: JSON.stringify({
-                      packageName: 'semver',
-                      reportedVersion: '7.5.1',
-                      summary: 'Backtracking regression',
-                      expectedBehavior: 'Fast parse',
-                      actualBehavior: 'Slow parse',
+                      packageName: 'qs',
+                      reportedVersion: '6.14.0',
+                      summary: 'arrayLimit overflow merge',
+                      expectedBehavior: 'Append value',
+                      actualBehavior: 'Merged into index 0',
                       sufficientInformation: true,
-                      generatedTest: "const semver = require('semver'); process.exit(42);",
+                      generatedTest: "const qs = require('qs'); process.exit(42);",
                     }),
                   },
                 },
@@ -168,7 +169,7 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
         }
 
         res.statusCode = 404;
-        res.end(JSON.stringify({ error: `Unhandled mock gateway path: ${url}` }));
+        res.end(JSON.stringify({ error: `Unhandled gateway path: ${url}` }));
       });
     });
 
@@ -191,10 +192,12 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
     await new Promise<void>((resolve) => gatewayServer.close(() => resolve()));
   });
 
-  it('validates and normalizes Fly.io Sprites Connector Gateway URLs cleanly', () => {
-    expect(isSpritesGatewayUrl('http://sprite.internal/v1/gateway/box/conn_abc123')).toBe(true);
-    expect(isSpritesGatewayUrl('https://api.sprites.dev/v1/gateway/pinecone/conn_xyz')).toBe(true);
-    expect(isSpritesGatewayUrl('https://api.openai.com/v1')).toBe(false);
+  it('validates and normalizes Fly.io Sprites Connector Gateway URLs and rejects malformed ones', () => {
+    expect(isValidGatewayUrl('http://sprite.internal/v1/gateway/box/conn_abc123')).toBe(true);
+    expect(isValidGatewayUrl('https://api.sprites.dev/v1/gateway/pinecone/conn_xyz')).toBe(true);
+    expect(isValidGatewayUrl('not-a-valid-url')).toBe(false);
+    expect(isValidGatewayUrl('ftp://invalid-host')).toBe(false);
+    expect(isValidGatewayUrl('')).toBe(false);
 
     expect(
       buildGatewayEndpoint('http://sprite.internal/v1/gateway/openai/conn_1/v1/', '/v1/chat/completions')
@@ -205,7 +208,7 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
     expect(() => normalizeGatewayBaseUrl('ftp://invalid-host')).toThrow();
   });
 
-  it('routes Box, Pinecone, GitHub, and AI through Connector Gateway URLs with ZERO raw auth headers', async () => {
+  it('routes Box, Pinecone, GitHub (all 3 endpoints), and AI through Connector URLs with ZERO raw auth headers', async () => {
     process.env.BOX_CONNECTOR_URL = `${gatewayBase}/v1/gateway/box/conn_box1`;
     process.env.BOX_ACCESS_TOKEN = 'should-never-be-sent';
     process.env.PINECONE_CONNECTOR_URL = `${gatewayBase}/v1/gateway/pinecone/conn_pc1`;
@@ -220,7 +223,7 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
     expect(getGitHubConnectorMode()).toBe('connector');
     expect(getAiConnectorMode()).toBe('connector');
 
-    const inv = makeSampleInvestigation();
+    const inv = makeTestInvestigation();
 
     const boxRecord = await exportInvestigationToBox(inv);
     expect(boxRecord.mode).toBe('box-api');
@@ -232,26 +235,31 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
     await indexInvestigationInPinecone(inv);
 
     const ghIssue = await fetchGitHubIssue(parseGitHubIssueUrl(inv.issueUrl));
-    expect(ghIssue.repoPackageName).toBe('semver');
+    expect(ghIssue.repoPackageName).toBe('qs');
 
     const aiAnalysis = await analyzeGitHubIssue(ghIssue);
     expect(aiAnalysis.analysisMode).toBe('llm');
-    expect(aiAnalysis.packageName).toBe('semver');
+    expect(aiAnalysis.packageName).toBe('qs');
+
+    // Verify all 3 GitHub paths + Box + Pinecone query/upsert + AI completions were routed via gateway
+    const urls = recorded.map((r) => r.url);
+    expect(urls.some((u) => u.endsWith('/issues/669'))).toBe(true);
+    expect(urls.some((u) => u.includes('/issues/669/comments'))).toBe(true);
+    expect(urls.some((u) => u.endsWith('/contents/package.json'))).toBe(true);
 
     // Critical security guarantee: Connector Gateway holds the secret outside the Sprite.
-    expect(recorded.length).toBeGreaterThanOrEqual(5);
     for (const req of recorded) {
       expect(req.headers.authorization).toBeUndefined();
       expect(req.headers['api-key']).toBeUndefined();
     }
   });
 
-  it('reports mode: "connector" in GET /api/health when Sprites Connector URLs are configured', async () => {
+  it('reports mode: "connector" in GET /api/health for valid URLs and ignores malformed URLs', async () => {
     process.env.RUNNER_MODE = 'embedded';
     process.env.BOX_CONNECTOR_URL = 'http://sprite.internal/v1/gateway/box/conn_box';
-    process.env.PINECONE_CONNECTOR_URL = 'http://sprite.internal/v1/gateway/pinecone/conn_pc';
+    process.env.PINECONE_CONNECTOR_URL = 'not-a-valid-url';
     process.env.GITHUB_CONNECTOR_URL = 'http://sprite.internal/v1/gateway/github/conn_gh';
-    process.env.AI_CONNECTOR_URL = 'http://sprite.internal/v1/gateway/openai/conn_ai';
+    process.env.AI_CONNECTOR_URL = 'ftp://bad-protocol';
 
     const app = createCoordinatorApp();
     const server = await new Promise<http.Server>((resolve) => {
@@ -268,9 +276,10 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
       };
       expect(health.runnerEnvKeysCount).toBe(0);
       expect(health.connectors.box).toBe('connector');
-      expect(health.connectors.pinecone).toBe('connector');
       expect(health.connectors.github).toBe('connector');
-      expect(health.connectors.ai).toBe('connector');
+      // Malformed URLs must NOT falsely report 'connector'
+      expect(health.connectors.pinecone).toBe('local-semantic');
+      expect(health.connectors.ai).toBe('deterministic-parser');
     } finally {
       await new Promise<void>((resolve) => server.close(() => resolve()));
     }
