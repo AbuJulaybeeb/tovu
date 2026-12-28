@@ -243,8 +243,8 @@ Built for **Fly.io Hack-mas 2026** by four engineers shipping together.
       <sub>Frontend · 1998 OS, Terminal &amp; Demo Video</sub>
     </td>
     <td align="center" width="180">
-      <a href="https://github.com/AIRA-STACK">
-        <img src="https://avatars.githubusercontent.com/u/184530510?v=4&s=100" width="84" height="84" alt="Abdulkabir Yahaya" /><br />
+      <a href="https://github.com/Dev-Dayo20">
+        <img src="https://avatars.githubusercontent.com/u/172109384?v=4&s=100" width="84" height="84" alt="Abdulkabir Yahaya" /><br />
         <sub><b>Abdulkabir Yahaya</b></sub>
       </a><br />
       <sub><code>kb</code></sub><br />

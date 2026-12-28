@@ -7,7 +7,7 @@ labels: enhancement
 
 ## Owner & Branch
 
-- **Assignee:** `@AbuJulaybeeb` (`ajdev`) | `@bamiebot-maker` (`bami`) | `@JemimahEkong` (`jem`) | `@AIRA-STACK` (`kb`)
+- **Assignee:** `@AbuJulaybeeb` (`ajdev`) | `@bamiebot-maker` (`bami`) | `@JemimahEkong` (`jem`) | `@Dev-Dayo20` (`kb`)
 - **Target Day:** Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 6
 
 ## Dependency Status
