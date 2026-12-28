@@ -1,3 +1,5 @@
+import { buildGatewayEndpoint, normalizeGatewayBaseUrl } from './gateway.js';
+
 export interface ParsedGitHubIssueUrl {
   owner: string;
   repo: string;
@@ -51,7 +53,7 @@ function getGitHubBaseAndHeaders(): { baseUrl: string; headers: Record<string, s
 
   if (connectorUrl) {
     // Fly.io Sprites Connector holds the token outside the app
-    return { baseUrl: connectorUrl.replace(/\/$/, ''), headers };
+    return { baseUrl: normalizeGatewayBaseUrl(connectorUrl), headers };
   }
 
   if (token) {
@@ -71,7 +73,7 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
   const { baseUrl, headers } = getGitHubBaseAndHeaders();
 
   const issueRes = await fetch(
-    `${baseUrl}/repos/${parsed.owner}/${parsed.repo}/issues/${parsed.issueNumber}`,
+    buildGatewayEndpoint(baseUrl, `/repos/${parsed.owner}/${parsed.repo}/issues/${parsed.issueNumber}`),
     { headers, signal: AbortSignal.timeout(12000) }
   );
 

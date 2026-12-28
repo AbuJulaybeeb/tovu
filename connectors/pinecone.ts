@@ -1,4 +1,5 @@
 import type { DuplicateMatch, Investigation } from '../shared/types.js';
+import { buildGatewayEndpoint } from './gateway.js';
 
 export function getPineconeConnectorMode(): 'connector' | 'api-key' | 'local-semantic' {
   if (process.env.PINECONE_CONNECTOR_URL?.trim()) return 'connector';
@@ -56,8 +57,8 @@ export async function findPotentialDuplicates(
   if (connectorUrl || (apiKey && indexHost)) {
     try {
       const endpoint = connectorUrl
-        ? `${connectorUrl.replace(/\/$/, '')}/query`
-        : `${indexHost!.replace(/\/$/, '')}/query`;
+        ? buildGatewayEndpoint(connectorUrl, '/query')
+        : buildGatewayEndpoint(indexHost!, '/query');
 
       const headers: Record<string, string> = { 'Content-Type': 'application/json' };
       if (!connectorUrl && apiKey) headers['Api-Key'] = apiKey;
@@ -137,8 +138,8 @@ export async function indexInvestigationInPinecone(inv: Investigation): Promise<
   const vector = buildSemanticVector(text);
 
   const endpoint = connectorUrl
-    ? `${connectorUrl.replace(/\/$/, '')}/vectors/upsert`
-    : `${indexHost!.replace(/\/$/, '')}/vectors/upsert`;
+    ? buildGatewayEndpoint(connectorUrl, '/vectors/upsert')
+    : buildGatewayEndpoint(indexHost!, '/vectors/upsert');
 
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (!connectorUrl && apiKey) headers['Api-Key'] = apiKey;

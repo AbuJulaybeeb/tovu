@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { BoxExportRecord, Investigation } from '../shared/types.js';
+import { buildGatewayEndpoint } from './gateway.js';
 
 export function getBoxConnectorMode(): 'connector' | 'token' | 'local-vault' {
   if (process.env.BOX_CONNECTOR_URL?.trim()) return 'connector';
@@ -84,7 +85,7 @@ export async function exportInvestigationToBox(inv: Investigation): Promise<BoxE
 
   if (connectorUrl || accessToken) {
     const uploadEndpoint = connectorUrl
-      ? `${connectorUrl.replace(/\/$/, '')}/api/2.0/files/content`
+      ? buildGatewayEndpoint(connectorUrl, '/api/2.0/files/content')
       : 'https://upload.box.com/api/2.0/files/content';
 
     const form = new FormData();
