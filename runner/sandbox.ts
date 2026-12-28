@@ -16,6 +16,40 @@ import type {
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const NET_GUARD_PATH = path.resolve(__dirname, 'net-guard.cjs');
 const MAX_OUTPUT_BYTES = Number(process.env.RUNNER_MAX_OUTPUT_BYTES || 16384);
+const WORK_ROOT = process.env.RUNNER_WORK_DIR || os.tmpdir();
+const CHILD_ENV = { NODE_ENV: 'tovu-airgapped-sandbox' };
+
+/**
+ * `namespace` (Runner Sprite, needs root): each run gets its own network namespace with no
+ * interfaces, its own PID and mount namespaces, and runs as `nobody` with no capabilities.
+ * `process` (local dev, embedded): stripped env + net-guard.cjs only.
+ */
+export const ISOLATION_MODE: 'namespace' | 'process' =
+  process.env.RUNNER_ISOLATION === 'namespace' ? 'namespace' : 'process';
+const NOBODY = 65534;
+
+// The shell stays PID 1 of the namespace rather than exec-ing: changing uid clears the
+// parent-death signal, so an exec'd child would outlive a timeout kill of `unshare`.
+// /.sprite and /.fly hold the Sprite control socket, which can delete checkpoints.
+const NAMESPACE_INIT = `
+set -e
+for d in /.sprite /.fly /tmp /var/tmp /dev/shm; do
+  if [ -d "$d" ]; then mount -t tmpfs -o size=64m,mode=1777 tmpfs "$d"; fi
+done
+set +e
+prlimit --nproc=128 --fsize=67108864 --core=0 \\
+  setpriv --reuid=${NOBODY} --regid=${NOBODY} --clear-groups --no-new-privs \\
+  --inh-caps=-all --bounding-set=-all "$@"
+exit $?
+`;
+
+function sandboxCommand(nodeArgs: string[]): [string, string[]] {
+  if (ISOLATION_MODE === 'process') return [process.execPath, nodeArgs];
+  return [
+    '/usr/bin/unshare',
+    ['--net', '--mount', '--pid', '--fork', '--kill-child', '--mount-proc', '/bin/sh', '-c', NAMESPACE_INIT, 'tovu-sandbox', process.execPath, ...nodeArgs],
+  ];
+}
 
 function truncateBytes(input: string, maxBytes: number): string {
   const buf = Buffer.from(input, 'utf8');
@@ -95,21 +129,18 @@ async function executeSingleAttempt(
     let stderr = '';
     let timedOut = false;
 
-    const child = spawn(
-      process.execPath,
-      [
-        '--require',
-        NET_GUARD_PATH,
-        '--max-old-space-size=128',
-        path.join(workspaceDir, 'repro.cjs'),
-      ],
-      {
-        cwd: workspaceDir,
-        env: { NODE_ENV: 'tovu-airgapped-sandbox' },
-        stdio: ['ignore', 'pipe', 'pipe'],
-        windowsHide: true,
-      }
-    );
+    const [command, args] = sandboxCommand([
+      '--require',
+      NET_GUARD_PATH,
+      '--max-old-space-size=128',
+      path.join(workspaceDir, 'repro.cjs'),
+    ]);
+    const child = spawn(command, args, {
+      cwd: workspaceDir,
+      env: CHILD_ENV,
+      stdio: ['ignore', 'pipe', 'pipe'],
+      windowsHide: true,
+    });
 
     const timer = setTimeout(() => {
       timedOut = true;
@@ -204,7 +235,7 @@ async function runForVersion(
   for (let i = 1; i <= runsPerVersion; i++) {
     const runNonce = crypto.randomBytes(6).toString('hex');
     const workspaceDir = path.join(
-      os.tmpdir(),
+      WORK_ROOT,
       `tovu-sbx-${investigationId.toLowerCase()}-${label}-${i}-${runNonce}`
     );
 
@@ -212,6 +243,7 @@ async function runForVersion(
       await fs.mkdir(workspaceDir, { recursive: true });
       await unpackTarballIntoWorkspace(workspaceDir, pkg);
       await fs.writeFile(path.join(workspaceDir, 'repro.cjs'), testCode, 'utf8');
+      if (ISOLATION_MODE === 'namespace') await fs.chown(workspaceDir, NOBODY, NOBODY);
 
       const attemptResult = await executeSingleAttempt(workspaceDir, pkg.version, i, timeoutMs);
       attempts.push(attemptResult);
@@ -229,7 +261,7 @@ async function runForVersion(
         errorType: 'PREPARE_ERROR',
       });
     } finally {
-      // Ephemeral checkpoint reset: wipe workspace completely after every single run
+      // Per-run reset: wipe workspace completely after every single run
       try {
         await fs.rm(workspaceDir, { recursive: true, force: true });
         await fs.access(workspaceDir);
@@ -286,20 +318,19 @@ export async function executeRunnerJob(req: RunnerJobRequest): Promise<RunnerJob
   }
 
   const cleanupConfirmed = reported.cleaned && (latest ? latest.cleaned : true);
-  const cleanupCheckpointId = `chk_${crypto.randomBytes(6).toString('hex')}`;
 
   return {
     investigationId: req.investigationId,
     reportedRuns: reported.summary,
     latestRuns: latest ? latest.summary : null,
     cleanupConfirmed,
-    cleanupCheckpointId,
+    cleanupCheckpointId: null,
     runnerIsolation: {
       networkBlocked: true,
-      envKeysCount: 0,
-      sandboxUser: process.env.TOVU_SANDBOX_USER || 'tovu-unprivileged',
+      envKeysCount: Object.keys(CHILD_ENV).filter((k) => k !== 'NODE_ENV').length,
+      sandboxUser: ISOLATION_MODE === 'namespace' ? 'nobody' : os.userInfo().username,
+      isolationMode: ISOLATION_MODE,
       maxOutputBytes: MAX_OUTPUT_BYTES,
-      checkpointRestoredAt: new Date().toISOString(),
     },
   };
 }

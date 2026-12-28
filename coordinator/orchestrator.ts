@@ -18,17 +18,15 @@ import { findPotentialDuplicates, indexInvestigationInPinecone } from '../connec
 import { analyzeGitHubIssue } from './analyzer.js';
 import { inspectContentForSecurity } from './security.js';
 import { buildPoliteMaintainerReply, evaluateDeterministicVerdict } from './verdict.js';
+import { resolveRunnerUrl, RunnerClient } from './runner-client.js';
 import { executeRunnerJob } from '../runner/sandbox.js';
 
 export const sseBus = new EventEmitter();
 sseBus.setMaxListeners(100);
 
-const RUNNER_URL =
-  process.env.RUNNER_MODE === 'embedded'
-    ? ''
-    : process.env.RUNNER_URL?.trim()?.replace(/\/$/, '') ||
-      (process.env.VERCEL ? '' : 'http://127.0.0.1:4200');
+const RUNNER_URL = resolveRunnerUrl();
 const RUNNER_SECRET = process.env.RUNNER_SHARED_SECRET || 'tovu-local-runner-secret';
+const runner = RUNNER_URL ? new RunnerClient(RUNNER_URL, RUNNER_SECRET) : null;
 
 function emitEvent(
   investigationId: string,
@@ -254,6 +252,9 @@ export async function approveAndExecuteInvestigation(
   }
 
   inv.securityStatus = 'APPROVED_BY_HUMAN';
+  // Leave NEEDS_REVIEW now: execution may queue behind another job, and a second approve
+  // in the meantime must not run this one twice.
+  inv.status = 'PREPARING';
   updateAndBroadcast(inv);
   emitEvent(
     id,
@@ -271,7 +272,12 @@ export async function approveAndExecuteInvestigation(
   return inv;
 }
 
-async function executeApprovedInvestigation(id: string, startedAt: number): Promise<void> {
+function executeApprovedInvestigation(id: string, startedAt: number): Promise<void> {
+  const execute = () => runApprovedInvestigation(id, startedAt);
+  return runner ? runner.exclusive(execute) : execute();
+}
+
+async function runApprovedInvestigation(id: string, startedAt: number): Promise<void> {
   const inv = getInvestigation(id);
   if (!inv || !inv.packageName || !inv.generatedTest) return;
 
@@ -307,7 +313,9 @@ async function executeApprovedInvestigation(id: string, startedAt: number): Prom
       id,
       'RUNNER',
       'info',
-      `Dispatching 3x isolated runs per version to air-gapped Runner Sprite (${RUNNER_URL})...`
+      runner
+        ? `Dispatching 3x isolated runs per version to the Runner (${RUNNER_URL})...`
+        : 'Dispatching 3x isolated runs per version to the embedded sandbox...'
     );
 
     const runnerReq: RunnerJobRequest = {
@@ -321,21 +329,8 @@ async function executeApprovedInvestigation(id: string, startedAt: number): Prom
     };
 
     let runnerData: RunnerJobResponse;
-    if (RUNNER_URL) {
-      const runnerRes = await fetch(`${RUNNER_URL}/run`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'x-tovu-runner-secret': RUNNER_SECRET,
-        },
-        body: JSON.stringify(runnerReq),
-        signal: AbortSignal.timeout(45000),
-      });
-
-      if (!runnerRes.ok) {
-        throw new Error(`Runner Sprite returned HTTP ${runnerRes.status}: ${await runnerRes.text()}`);
-      }
-      runnerData = (await runnerRes.json()) as RunnerJobResponse;
+    if (runner) {
+      runnerData = await runner.run(runnerReq);
     } else {
       emitEvent(
         id,
@@ -347,8 +342,7 @@ async function executeApprovedInvestigation(id: string, startedAt: number): Prom
     }
     inv.reportedRuns = runnerData.reportedRuns;
     inv.latestRuns = runnerData.latestRuns;
-    inv.cleanupCheckpointId = runnerData.cleanupCheckpointId;
-    inv.cleanupStatus = runnerData.cleanupConfirmed ? 'CONFIRMED' : 'FAILED';
+    updateAndBroadcast(inv);
 
     emitEvent(
       id,
@@ -379,13 +373,23 @@ async function executeApprovedInvestigation(id: string, startedAt: number): Prom
       );
     }
 
+    if (runnerData.cleanupCheckpointId) {
+      emitEvent(id, 'CLEANUP', 'info', `Runner restoring checkpoint ${runnerData.cleanupCheckpointId}...`);
+    }
+    const cleanup = runner
+      ? await runner.confirmCleanup(runnerData)
+      : { confirmed: runnerData.cleanupConfirmed, elapsedMs: 0, reason: 'a run workspace could not be wiped' };
+    inv.cleanupCheckpointId = runnerData.cleanupCheckpointId;
+    inv.cleanupStatus = cleanup.confirmed ? 'CONFIRMED' : 'FAILED';
+
+    const restored = runnerData.cleanupCheckpointId
+      ? `Runner restored to checkpoint ${runnerData.cleanupCheckpointId} and verified clean in ${(cleanup.elapsedMs / 1000).toFixed(1)}s.`
+      : 'Runner workspaces wiped (no Sprite checkpoint configured).';
     emitEvent(
       id,
       'CLEANUP',
-      runnerData.cleanupConfirmed ? 'success' : 'error',
-      runnerData.cleanupConfirmed
-        ? `Runner workspace wiped & restored to clean checkpoint ${runnerData.cleanupCheckpointId}.`
-        : `Runner cleanup verification failed for checkpoint ${runnerData.cleanupCheckpointId}.`
+      cleanup.confirmed ? 'success' : 'error',
+      cleanup.confirmed ? restored : `Runner cleanup could not be verified: ${cleanup.reason}.`
     );
 
     // 5. EVALUATING — Deterministic Verdict Engine (pure code)
@@ -403,7 +407,7 @@ async function executeApprovedInvestigation(id: string, startedAt: number): Prom
       evaluation,
     });
 
-    inv.status = runnerData.cleanupConfirmed ? 'COMPLETED' : 'CLEANUP_FAILED';
+    inv.status = cleanup.confirmed ? 'COMPLETED' : 'CLEANUP_FAILED';
     inv.durationMs = Date.now() - startedAt;
     updateAndBroadcast(inv);
 

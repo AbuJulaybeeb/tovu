@@ -175,7 +175,7 @@ describe('Isolated Air-Gapped Runner Sandbox (Real Execution)', () => {
     expect(result.cleanupConfirmed).toBe(true);
     expect(result.runnerIsolation.networkBlocked).toBe(true);
     expect(result.runnerIsolation.envKeysCount).toBe(0);
-  });
+  }, 20_000); // starts 6 Node processes in sequence
 
   it('actively blocks hostile fetch(), child_process, and strips host process.env inside Runner', async () => {
     const pkgTar = await makeRealTestTarballBase64(
@@ -207,4 +207,22 @@ describe('Isolated Air-Gapped Runner Sandbox (Real Execution)', () => {
       expect(attempt.stderr).toContain('[TOVU_SANDBOX_BLOCKED]');
     }
   });
+
+  it.each([
+    ['process.getBuiltinModule', `process.getBuiltinModule('net').connect(80, '1.1.1.1')`],
+    ['dynamic import', `import('node:child_process').then((m) => m.execSync('id'))`],
+    ['process.binding', `process.binding('spawn_sync')`],
+  ])('blocks built-in access through %s', async (_name, testCode) => {
+    const tarballBase64 = await makeRealTestTarballBase64('tovu-hostile-fixture', '1.0.0', 'module.exports = {};');
+    const result = await executeRunnerJob({
+      investigationId: 'TOVU-TEST-BYPASS',
+      packageName: 'tovu-hostile-fixture',
+      testCode,
+      runsPerVersion: 1,
+      timeoutMs: 5000,
+      reportedPackage: { name: 'tovu-hostile-fixture', version: '1.0.0', tarballBase64 },
+      latestPackage: null,
+    });
+    expect(result.reportedRuns.attempts[0].errorType).toBe('SANDBOX_SECURITY_BLOCK');
+  }, 10_000);
 });

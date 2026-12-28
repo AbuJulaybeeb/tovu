@@ -16,6 +16,7 @@ import {
   createAndStartInvestigation,
   sseBus,
 } from './orchestrator.js';
+import { fetchRunnerHealth, resolveRunnerUrl, type RunnerHealth } from './runner-client.js';
 import { getGitHubConnectorMode, parseGitHubIssueUrl } from '../connectors/github.js';
 import { getAiConnectorMode } from './analyzer.js';
 import {
@@ -31,11 +32,7 @@ export function createCoordinatorApp() {
   app.use(cors());
   app.use(express.json({ limit: '2mb' }));
 
-  const RUNNER_URL =
-    process.env.RUNNER_MODE === 'embedded'
-      ? ''
-      : process.env.RUNNER_URL?.trim()?.replace(/\/$/, '') ||
-        (process.env.VERCEL ? '' : 'http://127.0.0.1:4200');
+  const RUNNER_URL = resolveRunnerUrl();
 
   app.get('/health', (_req, res) => {
     res.json({
@@ -58,45 +55,25 @@ export function createCoordinatorApp() {
   });
 
   app.get('/api/health', async (_req, res) => {
-    type RunnerHealthPayload = {
-      ok?: boolean;
-      networkBlocked?: boolean;
-      envKeysCount?: number;
-      totalRunsCompleted?: number;
-      lastCheckpointId?: string | null;
-      lastCleanupAt?: string | null;
-    };
-    let runnerHealth: RunnerHealthPayload | null = null;
+    // Embedded mode has no separate Runner: the test child is stripped and net-guarded.
+    const runnerHealth: RunnerHealth | null = RUNNER_URL
+      ? await fetchRunnerHealth(RUNNER_URL)
+      : { ok: true, networkBlocked: true, envKeysCount: 0 };
 
-    if (RUNNER_URL) {
-      try {
-        const r = await fetch(`${RUNNER_URL}/health`, { signal: AbortSignal.timeout(2500) });
-        if (r.ok) {
-          runnerHealth = (await r.json()) as RunnerHealthPayload;
-        }
-      } catch {
-        runnerHealth = null;
-      }
-    } else {
-      // Embedded isolated child-process sandbox mode (Vercel Serverless)
-      runnerHealth = {
-        ok: true,
-        networkBlocked: true,
-        envKeysCount: 0,
-        totalRunsCompleted: listInvestigations().filter((i) => i.status === 'COMPLETED').length,
-        lastCheckpointId: listInvestigations().find((i) => i.cleanupCheckpointId)?.cleanupCheckpointId ?? null,
-        lastCleanupAt: listInvestigations().find((i) => i.cleanupCheckpointId)?.updatedAt ?? null,
-      };
-    }
+    // Counted here because a restored Runner starts over with no history.
+    const executed = listInvestigations().filter((i) => i.reportedRuns);
+    const lastCleaned = executed
+      .filter((i) => i.cleanupStatus === 'CONFIRMED')
+      .reduce<Investigation | null>((a, b) => (a && a.updatedAt > b.updatedAt ? a : b), null);
 
     const telemetry: SandboxTelemetry = {
       coordinatorOnline: true,
       runnerOnline: Boolean(runnerHealth?.ok),
-      runnerNetworkBlocked: Boolean(runnerHealth?.networkBlocked ?? true),
+      runnerNetworkBlocked: Boolean(runnerHealth?.networkBlocked),
       runnerEnvKeysCount: runnerHealth?.envKeysCount ?? 0,
-      lastCheckpointId: runnerHealth?.lastCheckpointId ?? null,
-      lastCleanupAt: runnerHealth?.lastCleanupAt ?? null,
-      totalRunsCompleted: runnerHealth?.totalRunsCompleted ?? 0,
+      lastCheckpointId: lastCleaned?.cleanupCheckpointId ?? null,
+      lastCleanupAt: lastCleaned?.updatedAt ?? null,
+      totalRunsCompleted: executed.length,
       connectors: {
         github: getGitHubConnectorMode(),
         ai: getAiConnectorMode(),
@@ -263,8 +240,8 @@ export function createCoordinatorApp() {
 }
 
 // Only start listening if invoked directly (not imported by Vitest)
-const isDirectRun =
-  process.argv[1] && path.resolve(process.argv[1]).endsWith(path.join('coordinator', 'server.ts'));
+// (server.ts from source, server.mjs when bundled for the Coordinator Sprite)
+const isDirectRun = /[\\/]coordinator[\\/]server\.(ts|mjs)$/.test(path.resolve(process.argv[1] ?? ''));
 
 if (isDirectRun) {
   const PORT = Number(process.env.PORT || 4100);

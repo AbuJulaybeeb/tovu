@@ -4,6 +4,10 @@
  * TOVU Air-Gapped Sandbox Network & Privilege Guard
  * Preloaded via `node --require ./net-guard.cjs` into every untrusted runner child process.
  * Blocks outbound networking, child process spawning, and sensitive host probing.
+ *
+ * This is in-process JavaScript: it records and stops ordinary attempts, but it is not a
+ * security boundary. On the Runner Sprite that boundary is the namespace sandbox in
+ * sandbox.ts plus the host egress policy.
  */
 const Module = require('module');
 
@@ -55,6 +59,29 @@ Module._load = function patchedLoad(request, parent, isMain) {
   }
   return originalLoad.apply(this, arguments);
 };
+
+// `import()` and process.getBuiltinModule() reach built-ins without going through Module._load.
+if (typeof Module.registerHooks === 'function') {
+  Module.registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (BLOCKED_MODULES.has(specifier)) blockAction(`import("${specifier}")`);
+      return nextResolve(specifier, context);
+    },
+  });
+}
+const originalGetBuiltin = process.getBuiltinModule;
+const guarded = {
+  getBuiltinModule(id) {
+    if (BLOCKED_MODULES.has(String(id))) blockAction(`process.getBuiltinModule("${id}")`);
+    return originalGetBuiltin.call(process, id);
+  },
+  binding: (name) => blockAction(`process.binding("${name}")`),
+  _linkedBinding: (name) => blockAction(`process._linkedBinding("${name}")`),
+  dlopen: () => blockAction('process.dlopen (native addon)'),
+};
+for (const [name, value] of Object.entries(guarded)) {
+  Object.defineProperty(process, name, { configurable: false, writable: false, value });
+}
 
 // Block global fetch & WebSocket in Node 18+/24+
 Object.defineProperty(globalThis, 'fetch', {
