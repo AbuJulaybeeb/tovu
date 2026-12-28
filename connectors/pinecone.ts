@@ -157,23 +157,32 @@ export async function indexInvestigationInPinecone(inv: Investigation): Promise<
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (!connectorUrl && apiKey) headers['Api-Key'] = apiKey;
 
-  await fetch(endpoint, {
-    method: 'POST',
-    headers,
-    body: JSON.stringify({
-      vectors: [
-        {
-          id: inv.id,
-          values: vector,
-          metadata: {
-            repository: inv.repository,
-            issueNumber: inv.issueNumber,
-            title: inv.issueTitle,
-            verdict: inv.verdict,
+  try {
+    const res = await fetch(endpoint, {
+      method: 'POST',
+      headers,
+      body: JSON.stringify({
+        vectors: [
+          {
+            id: inv.id,
+            values: vector,
+            metadata: {
+              repository: inv.repository,
+              issueNumber: inv.issueNumber,
+              title: inv.issueTitle,
+              verdict: inv.verdict,
+            },
           },
-        },
-      ],
-    }),
-    signal: AbortSignal.timeout(8000),
-  }).catch(() => undefined);
+        ],
+      }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!res.ok) {
+      console.warn(`[TOVU Pinecone] upsert returned HTTP ${res.status} for ${inv.id}`);
+    }
+  } catch (err) {
+    console.warn(
+      `[TOVU Pinecone] upsert failed for ${inv.id} (${err instanceof Error ? err.message : 'unknown error'})`
+    );
+  }
 }

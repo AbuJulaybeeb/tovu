@@ -103,9 +103,12 @@ async function analyzeWithLLM(issue: GitHubIssueData): Promise<AnalyzedIssue | n
   if (!connectorUrl && !apiKey) return null;
 
   const chatPath = process.env.AI_CHAT_PATH?.trim() || '/chat/completions';
+  const fallbackBaseUrl = isValidGatewayUrl(process.env.AI_BASE_URL)
+    ? process.env.AI_BASE_URL!.trim()
+    : 'https://api.openai.com/v1';
   const endpoint = connectorUrl
     ? buildGatewayEndpoint(connectorUrl, chatPath)
-    : buildGatewayEndpoint(process.env.AI_BASE_URL || 'https://api.openai.com/v1', chatPath);
+    : buildGatewayEndpoint(fallbackBaseUrl, chatPath);
   const model = process.env.AI_MODEL || 'gpt-4o-mini';
 
   const systemPrompt = [
