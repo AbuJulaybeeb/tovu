@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { Suspense, lazy, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -44,10 +44,19 @@ import { TovuLogo } from './TovuLogo.js';
 import { AccountButton, authedFetch } from '../auth.js';
 import { downloadReport, exportToBox, reviewInvestigation } from '../actions.js';
 import { VerdictBadge } from './VerdictBadge.js';
-import { TelemetryPage } from './workspace/TelemetryPage.js';
-import { EvidenceRoomPage } from './workspace/EvidenceRoomPage.js';
-import { ConnectorsPage } from './workspace/ConnectorsPage.js';
-import { ReportsPage } from './workspace/ReportsPage.js';
+
+const TelemetryPage = lazy(() =>
+  import('./workspace/TelemetryPage.js').then((m) => ({ default: m.TelemetryPage }))
+);
+const EvidenceRoomPage = lazy(() =>
+  import('./workspace/EvidenceRoomPage.js').then((m) => ({ default: m.EvidenceRoomPage }))
+);
+const ConnectorsPage = lazy(() =>
+  import('./workspace/ConnectorsPage.js').then((m) => ({ default: m.ConnectorsPage }))
+);
+const ReportsPage = lazy(() =>
+  import('./workspace/ReportsPage.js').then((m) => ({ default: m.ReportsPage }))
+);
 
 type CurveSection = 'overview' | 'telemetry' | 'evidence' | 'integrations' | 'reports';
 
@@ -219,27 +228,35 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
     }
   }, [investigations, expandedId]);
 
-  // Live SSE for currently expanded investigation
+  // Live SSE for currently expanded investigation (only on Overview so TelemetryPage owns its own stream)
   useEffect(() => {
-    if (!expandedId) {
+    if (section !== 'overview' || !expandedId) {
       setEvents([]);
       return;
     }
     setEvents([]);
     const es = new EventSource(`/api/investigations/${encodeURIComponent(expandedId)}/events`);
     es.addEventListener('log', (e) => {
-      const evt = JSON.parse((e as MessageEvent).data) as InvestigationEvent;
-      setEvents((prev) => (prev.some((x) => x.id === evt.id) ? prev : [...prev, evt]));
+      try {
+        const evt = JSON.parse((e as MessageEvent).data) as InvestigationEvent;
+        setEvents((prev) => (prev.some((x) => x.id === evt.id) ? prev : [...prev, evt]));
+      } catch {
+        // Ignore malformed SSE frames
+      }
     });
     es.addEventListener('state', (e) => {
-      const updated = JSON.parse((e as MessageEvent).data) as Investigation;
-      setInvestigations((prev) => {
-        const exists = prev.some((i) => i.id === updated.id);
-        return exists ? prev.map((i) => (i.id === updated.id ? updated : i)) : [updated, ...prev];
-      });
+      try {
+        const updated = JSON.parse((e as MessageEvent).data) as Investigation;
+        setInvestigations((prev) => {
+          const exists = prev.some((i) => i.id === updated.id);
+          return exists ? prev.map((i) => (i.id === updated.id ? updated : i)) : [updated, ...prev];
+        });
+      } catch {
+        // Ignore malformed SSE frames
+      }
     });
     return () => es.close();
-  }, [expandedId, setInvestigations]);
+  }, [section, expandedId, setInvestigations]);
 
   useEffect(() => {
     terminalEndRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
@@ -546,41 +563,43 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
         </header>
 
         <main className="p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto space-y-6">
-          {section === 'telemetry' && (
-            <TelemetryPage
-              telemetry={telemetry}
-              investigations={investigations}
-              setInvestigations={setInvestigations}
-              onRefresh={onRefresh}
-              darkMode={darkMode}
-              initialInvestigationId={expandedId}
-            />
-          )}
+          <Suspense fallback={<div className={`text-xs font-mono p-4 ${mutedText}`}>Loading view…</div>}>
+            {section === 'telemetry' && (
+              <TelemetryPage
+                telemetry={telemetry}
+                investigations={investigations}
+                setInvestigations={setInvestigations}
+                onRefresh={onRefresh}
+                darkMode={darkMode}
+                initialInvestigationId={expandedId}
+              />
+            )}
 
-          {section === 'evidence' && (
-            <EvidenceRoomPage
-              investigations={investigations}
-              setInvestigations={setInvestigations}
-              darkMode={darkMode}
-              initialInvestigationId={expandedId}
-            />
-          )}
+            {section === 'evidence' && (
+              <EvidenceRoomPage
+                investigations={investigations}
+                setInvestigations={setInvestigations}
+                darkMode={darkMode}
+                initialInvestigationId={expandedId}
+              />
+            )}
 
-          {section === 'integrations' && (
-            <ConnectorsPage
-              telemetry={telemetry}
-              onRefresh={onRefresh}
-              darkMode={darkMode}
-            />
-          )}
+            {section === 'integrations' && (
+              <ConnectorsPage
+                telemetry={telemetry}
+                onRefresh={onRefresh}
+                darkMode={darkMode}
+              />
+            )}
 
-          {section === 'reports' && (
-            <ReportsPage
-              investigations={investigations}
-              setInvestigations={setInvestigations}
-              darkMode={darkMode}
-            />
-          )}
+            {section === 'reports' && (
+              <ReportsPage
+                investigations={investigations}
+                setInvestigations={setInvestigations}
+                darkMode={darkMode}
+              />
+            )}
+          </Suspense>
 
           {section === 'overview' && (
           <>
