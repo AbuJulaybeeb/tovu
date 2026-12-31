@@ -7,7 +7,7 @@
   "scripts": {
     "dev": "concurrently -n runner,coord,web -c magenta,cyan,blue \"npm run dev:runner\" \"npm run dev:coordinator\" \"npm run dev:web\"",
     "dev:runner": "tsx watch runner/server.ts",
-    "dev:coordinator": "tsx watch coordinator/server.ts",
+    "dev:coordinator": "tsx watch coordinator/dev.ts",
     "dev:web": "vite",
     "build": "tsc --noEmit && vite build",
     "start:runner": "tsx runner/server.ts",

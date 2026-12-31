@@ -267,7 +267,7 @@ export function createCoordinatorApp() {
 
 // Only start listening if invoked directly (not imported by Vitest)
 // (server.ts from source, server.mjs when bundled for the Coordinator Sprite)
-const isDirectRun = /[\\/]coordinator[\\/]server\.(ts|mjs)$/.test(path.resolve(process.argv[1] ?? ''));
+const isDirectRun = /[\\/]coordinator[\\/](server\.(ts|mjs)|dev\.ts)$/.test(path.resolve(process.argv[1] ?? ''));
 
 if (isDirectRun) {
   const PORT = Number(process.env.PORT || 4100);
