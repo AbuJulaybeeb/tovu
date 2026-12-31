@@ -10,6 +10,35 @@ let clerk: ClerkClient | null = null;
 // A popup keeps the page, and whatever was typed into its form, in place.
 const SIGN_IN = { withSignUp: true, oauthFlow: 'popup' } as const;
 
+// Clerk's windows use the site's own colours from index.css, so they follow dark mode too.
+const APPEARANCE: React.ComponentProps<typeof ClerkProvider>['appearance'] = {
+  variables: {
+    colorPrimary: 'var(--accent-lemon)',
+    colorPrimaryForeground: '#0a0d0b',
+    colorBackground: 'var(--bg-surface)',
+    colorForeground: 'var(--text-primary)',
+    colorMuted: 'var(--bg-surface-2)',
+    colorMutedForeground: 'var(--text-secondary)',
+    colorNeutral: 'var(--text-primary)',
+    colorInput: 'var(--bg-surface)',
+    colorInputForeground: 'var(--text-primary)',
+    colorRing: 'var(--accent-lemon-dark)',
+    colorModalBackdrop: 'rgba(10, 13, 11, 0.6)',
+    borderRadius: '0.75rem',
+    fontFamily: "'Inter', sans-serif",
+  },
+  elements: {
+    headerTitle: { fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontWeight: 800 },
+    formButtonPrimary: { fontWeight: 700 },
+    socialButtonsBlockButtonText: { color: 'var(--text-primary)' },
+    // Lime text is unreadable on white.
+    footerActionLink: { color: 'var(--accent-text)', '&:hover': { color: 'var(--accent-text)' } },
+    formFieldAction: { color: 'var(--accent-text)' },
+    formResendCodeLink: { color: 'var(--accent-text)' },
+    identityPreviewEditButton: { color: 'var(--accent-text)' },
+  },
+};
+
 interface AccountGate {
   /** Runs `then` once somebody is signed in, asking them to sign up first when nobody is. */
   requireAccount: (then: () => void) => void;
@@ -87,7 +116,7 @@ export function AuthProvider({
 }) {
   if (!publishableKey) return <>{children}</>;
   return (
-    <ClerkProvider publishableKey={publishableKey} routerPush={goTo} routerReplace={goTo}>
+    <ClerkProvider publishableKey={publishableKey} appearance={APPEARANCE} routerPush={goTo} routerReplace={goTo}>
       <AuthEnabled.Provider value={true}>
         <ClerkGate>{children}</ClerkGate>
       </AuthEnabled.Provider>

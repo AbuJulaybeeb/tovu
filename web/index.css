@@ -10,6 +10,7 @@
     --text-secondary: #525b56;
     --accent-lemon: #c4f135;
     --accent-lemon-dark: #84cc16;
+    --accent-text: #3f6212;
   }
 
   .dark {
@@ -21,6 +22,7 @@
     --text-secondary: #98a39d;
     --accent-lemon: #c4f135;
     --accent-lemon-dark: #a3e635;
+    --accent-text: #c4f135;
   }
 
   body {
