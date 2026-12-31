@@ -21,6 +21,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
+import { authedFetch } from '../../auth.js';
 import type {
   CleanupStatus,
   Investigation,
@@ -469,7 +470,7 @@ function SecurityFlagsList({ flags }: { flags: Investigation['securityFlags'] })
   );
 }
 
-function AlertBox({
+export function AlertBox({
   tone,
   icon: Icon,
   title,
@@ -827,7 +828,7 @@ export function InvestigationWindow({
     if (trimmedVersion) payload.reportedVersion = trimmedVersion;
 
     try {
-      const response = await fetch('/api/investigations', {
+      const response = await authedFetch('/api/investigations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
@@ -911,6 +912,15 @@ export function InvestigationWindow({
           });
           void onRefresh();
         }
+        return;
+      }
+
+      if (response.status === 401 || response.status === 429) {
+        setFeedback({
+          kind: 'info',
+          title: response.status === 401 ? 'Sign in to investigate' : 'Usage limit reached',
+          detail: apiErrorMessage(data, 'Try again later.'),
+        });
         return;
       }
 
