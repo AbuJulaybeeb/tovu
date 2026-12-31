@@ -60,3 +60,8 @@ export async function copyToClipboard(text: string): Promise<boolean> {
     return false;
   }
 }
+
+/** Follows new lines by scrolling the box itself; `scrollIntoView` would move the whole page. */
+export function scrollToEnd(box: HTMLElement | null): void {
+  box?.scrollTo({ top: box.scrollHeight });
+}

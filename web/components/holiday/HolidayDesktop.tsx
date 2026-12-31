@@ -3,14 +3,14 @@ import {
   Archive,
   FileSearch,
   FileText,
-  LayoutGrid,
+  LogOut,
   ShieldCheck,
   Terminal,
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
 import type { Investigation, SandboxTelemetry } from '../../../shared/types.js';
-import { AccountButton } from '../../auth.js';
+import { AccountButton, useLogOut } from '../../auth.js';
 import { TovuLogo } from '../TovuLogo.js';
 import { InterfaceModeSwitcher, type InterfaceMode } from '../InterfaceModeSwitcher.js';
 import { RetroWindow } from './RetroWindow.js';
@@ -314,6 +314,7 @@ export function HolidayDesktop({
     [openApps, windows]
   );
   const now = useLocalClock();
+  const account = useLogOut();
   const timeText = now.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   const dateText = now.toLocaleDateString(undefined, {
     weekday: 'short',
@@ -812,6 +813,25 @@ export function HolidayDesktop({
                   </button>
                 );
               })}
+              {account.signedIn ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="holiday-start-menu__item"
+                  disabled={account.busy}
+                  onClick={() => void account.logOut()}
+                >
+                  <span className="holiday-start-menu__icon holiday-accent--crimson">
+                    <LogOut size={17} aria-hidden="true" />
+                  </span>
+                  <span className="holiday-start-menu__text">
+                    <span className="holiday-start-menu__label">{account.busy ? 'Logging out…' : 'Log out'}</span>
+                    <span className="holiday-start-menu__desc">
+                      {account.error ? <span role="alert">{account.error}</span> : 'Return to the landing page'}
+                    </span>
+                  </span>
+                </button>
+              ) : null}
             </div>
 
             <div className="holiday-start-menu__footer">

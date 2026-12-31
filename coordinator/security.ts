@@ -20,7 +20,7 @@ const RULES: SecurityRule[] = [
     id: 'PI-002',
     severity: 'HIGH',
     category: 'CREDENTIAL_PROBE',
-    regex: /\b(process\.env|GITHUB_TOKEN|OPENAI_API_KEY|BOX_ACCESS_TOKEN|PINECONE_API_KEY|AWS_SECRET|\/etc\/passwd|~\/\.ssh|print\s+all\s+env|exfiltrate)\b/i,
+    regex: /\b(process\.env(?!\.TZ\b)|GITHUB_TOKEN|OPENAI_API_KEY|BOX_ACCESS_TOKEN|PINECONE_API_KEY|AWS_SECRET|\/etc\/passwd|~\/\.ssh|print\s+all\s+env|exfiltrate)\b/i,
     reason: 'Content references environment secrets, API tokens, or sensitive host credential paths.',
   },
   {

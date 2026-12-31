@@ -7,13 +7,16 @@ export interface VerdictEvaluation {
   stillPresentInLatest: boolean;
 }
 
+/** Printed by the harness when a snippet ran to its end but never looked at a result. */
+export const UNCHECKED_NOTE = 'Snippet ran without an error, but it does not check any result.';
+
 /**
  * Deterministic Verdict Engine — Pure code decides, NEVER the LLM.
  *
  * Rules:
  * - REPRODUCED: 3/3 (100% of runs) on reportedVersion reproduced the reported bug with 0 errors/timeouts/blocks.
  * - NOT_REPRODUCED: 3/3 (100% of runs) on reportedVersion passed cleanly without triggering the bug.
- * - UNCLEAR: any run timed out, triggered a sandbox security block, threw an unrelated runtime/setup error,
+ * - UNCLEAR: the test checks no result, any run timed out, triggered a sandbox security block, threw an unrelated runtime/setup error,
  *            or runs disagreed (flaky/non-deterministic).
  */
 export function evaluateDeterministicVerdict(
@@ -77,6 +80,14 @@ export function evaluateDeterministicVerdict(
   }
 
   if (reported.passedWithoutBugCount === total && total > 0) {
+    if (reported.attempts.every((a) => a.stdout.includes(UNCHECKED_NOTE))) {
+      return {
+        verdict: 'UNCLEAR',
+        reason: `The snippet ran ${total}/${total} times on v${reported.version} without an error, but it does not check any result, so this neither confirms nor rules out the reported bug.`,
+        fixedInLatest: false,
+        stillPresentInLatest: false,
+      };
+    }
     return {
       verdict: 'NOT_REPRODUCED',
       reason: `Executed the reported steps ${total}/${total} times on v${reported.version} with 0 failures. The reported bug did not trigger in an isolated environment.`,

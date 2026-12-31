@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import type { Investigation, SandboxTelemetry } from '../shared/types.js';
+import type { Investigation, InvestigationStatus, SandboxTelemetry } from '../shared/types.js';
 import { LandingPage } from './components/LandingPage.js';
-import { useAccountGate } from './auth.js';
+import { useAccountGate, useOnSignOut } from './auth.js';
 import { CurveWorkspace } from './components/CurveWorkspace.js';
 import { HolidayDesktop } from './components/holiday/HolidayDesktop.js';
 import {
@@ -10,6 +10,8 @@ import {
   type InterfaceMode,
 } from './components/InterfaceModeSwitcher.js';
 import './components/InterfaceTransition.css';
+
+const ACTIVE_STATUSES = new Set<InvestigationStatus>(['QUEUED', 'ANALYSING', 'INSPECTING', 'PREPARING', 'EXECUTING', 'EVALUATING']);
 
 function readStoredMode(): InterfaceMode {
   try {
@@ -53,15 +55,21 @@ export default function App() {
         setInvestigations(data.investigations);
       }
     } catch {
-      // handled gracefully in UI
+      // Keep the list on screen, but never claim a server that did not answer is online.
+      setTelemetry((last) => last && { ...last, coordinatorOnline: false, runnerOnline: false });
     }
   }, []);
 
   useEffect(() => {
     void fetchHealthAndList();
-    const interval = setInterval(() => void fetchHealthAndList(), 12000);
-    return () => clearInterval(interval);
   }, [fetchHealthAndList]);
+
+  // Views without a live log only learn of progress here, so look more often while a job runs.
+  const running = investigations.some((i) => ACTIVE_STATUSES.has(i.status));
+  useEffect(() => {
+    const interval = setInterval(() => void fetchHealthAndList(), running ? 3000 : 12000);
+    return () => clearInterval(interval);
+  }, [fetchHealthAndList, running]);
 
   // Shared state update for Holiday investigation submission and SSE state frames.
   // No second store and no extra polling interval are added.
@@ -92,8 +100,17 @@ export default function App() {
     requireAccount(() => {
       setPrefillUrl(url);
       setView('app');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo({ top: 0 });
     });
+
+  // The landing page belongs to Modern Curve, so leave Holiday as well.
+  const returnToLanding = useCallback(() => {
+    setPrefillUrl(undefined);
+    setView('landing');
+    setMode('modern');
+    window.scrollTo({ top: 0 });
+  }, []);
+  useOnSignOut(returnToLanding);
 
   const modeSwitcher = (
     <InterfaceModeSwitcher
@@ -122,14 +139,16 @@ export default function App() {
             onLaunchApp={handleLaunchApp}
             launching={waiting}
             telemetry={telemetry}
-            investigationsCount={investigations.length}
             darkMode={darkMode}
             onToggleDarkMode={() => setDarkMode((d) => !d)}
             modeSwitcher={modeSwitcher}
           />
         ) : (
           <CurveWorkspace
-            onBackToLanding={() => setView('landing')}
+            onBackToLanding={() => {
+              setView('landing');
+              window.scrollTo({ top: 0 });
+            }}
             telemetry={telemetry}
             investigations={investigations}
             setInvestigations={setInvestigations}
@@ -138,6 +157,8 @@ export default function App() {
             onToggleDarkMode={() => setDarkMode((d) => !d)}
             initialIssueUrl={prefillUrl}
             modeSwitcher={modeSwitcher}
+            sidebarModeSwitcher={<InterfaceModeSwitcher mode={mode} onChange={setMode} variant="modern" darkMode />}
+            onHolidayMode={() => setMode('holiday')}
           />
         )}
       </div>

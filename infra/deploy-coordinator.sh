@@ -17,6 +17,7 @@ SPRITE=${COORDINATOR_SPRITE:-tovu-coordinator}
 RUNNER=${RUNNER_SPRITE:-tovu-runner-base}
 T=(-o "$ORG" -s "$SPRITE")
 NODE=/usr/local/share/mise/installs/node/26.10.0/bin/node
+source infra/boot-service.sh
 BUILD=$(mktemp -d); trap 'rm -rf "$BUILD"' EXIT
 
 echo "1/5 build"
@@ -41,10 +42,11 @@ gateway() { # <provider> <path the app expects its base URL to include>
   jq -r --arg path "$2" 'if .match == "connected" then .connector.gateway_base_url + $path else "" end' <<<"$out"
 }
 GITHUB_CONNECTOR_URL=$(gateway github "")
-AI_CONNECTOR_URL=$(gateway openai /v1)
+AI_CONNECTOR_URL=$(gateway gemini "")
+[[ -n $AI_CONNECTOR_URL ]] || AI_CONNECTOR_URL=$(gateway openai /v1)
 BOX_CONNECTOR_URL=$(gateway box "")
 PINECONE_CONNECTOR_URL=$(gateway pinecone "/indexes/${PINECONE_INDEX:-tovu}")
-for p in github openai box pinecone; do
+for p in github gemini openai box pinecone; do
   match=$(fly sprites connectors find "$p" -o "$ORG" -s "$RUNNER" --json | jq -r .match)
   echo "  $p: $RUNNER is '$match'"
   # The Runner executes untrusted code, so it must never be able to use a connector.
@@ -59,24 +61,16 @@ export GITHUB_CONNECTOR_URL AI_CONNECTOR_URL BOX_CONNECTOR_URL PINECONE_CONNECTO
 echo "5/5 service"
 # Jobs outlive the request that starts them, so do not idle out in the middle of one.
 fly sprites config update "$SPRITE" -o "$ORG" --idle-timeout 5m >/dev/null
-RUNNER=$RUNNER NODE=$NODE node -e '
-  const { RUNNER_SHARED_SECRET, RUNNER, NODE } = process.env;
+RUNNER=$RUNNER node -e '
   const optional = Object.fromEntries(
     ["GITHUB_CONNECTOR_URL", "AI_CONNECTOR_URL", "AI_MODEL", "BOX_CONNECTOR_URL", "BOX_FOLDER_ID",
       "BOX_QUARANTINE_FOLDER_ID", "PINECONE_CONNECTOR_URL", "CLERK_PUBLISHABLE_KEY", "AUTH_ALLOWED_ORIGINS",
       "TOVU_OPERATOR_TOKEN", "USAGE_LIMIT_PER_USER", "USAGE_LIMIT_TOTAL"].map((k) => [k, process.env[k]]).filter(([, v]) => v));
   console.log(JSON.stringify({
-    process: {
-      argv: [NODE, "/opt/tovu/coordinator/server.mjs"],
-      cwd: "/opt/tovu",
-      env: {
-        NODE_ENV: "production", HOST: "0.0.0.0", PORT: "8080",
-        TOVU_DB_PATH: "/var/lib/tovu/tovu.sqlite",
-        RUNNER_URL: `http://http--${RUNNER}--default.sprite.internal`, RUNNER_SHARED_SECRET,
-        ...optional,
-      },
-    },
-    endpoint: { port: 8080, protocol: "http" },
-    desired_state: "running", restart: "always", description: "TOVU Coordinator API and web UI",
-  }));' | fly sprites services register "${T[@]}" http -f -
+    NODE_ENV: "production", HOST: "0.0.0.0", PORT: "8080",
+    TOVU_DB_PATH: "/var/lib/tovu/tovu.sqlite",
+    RUNNER_URL: `http://http--${process.env.RUNNER}--default.sprite.internal`,
+    RUNNER_SHARED_SECRET: process.env.RUNNER_SHARED_SECRET,
+    ...optional,
+  }));' | install_boot_service tovu-coordinator sprite /opt/tovu "$NODE" /opt/tovu/coordinator/server.mjs
 fly sprites exec "${T[@]}" --no-port-forward -- curl -sS --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:8080/api/health; echo
