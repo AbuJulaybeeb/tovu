@@ -659,7 +659,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </div>
           <div className="flex items-center gap-5 font-mono">
             <a
-              href="https://github.com/bamiebot-maker/tovu"
+              href="https://github.com/AbuJulaybeeb/tovu"
               target="_blank"
               rel="noreferrer"
               className="hover:text-[#84CC16]"

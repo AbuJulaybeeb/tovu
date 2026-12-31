@@ -44,6 +44,10 @@ import { TovuLogo } from './TovuLogo.js';
 import { AccountButton, authedFetch } from '../auth.js';
 import { downloadReport, exportToBox, reviewInvestigation } from '../actions.js';
 import { VerdictBadge } from './VerdictBadge.js';
+import { TelemetryPage } from './workspace/TelemetryPage.js';
+import { EvidenceRoomPage } from './workspace/EvidenceRoomPage.js';
+import { ConnectorsPage } from './workspace/ConnectorsPage.js';
+import { ReportsPage } from './workspace/ReportsPage.js';
 
 type CurveSection = 'overview' | 'telemetry' | 'evidence' | 'integrations' | 'reports';
 
@@ -431,7 +435,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
               <ArrowRight className="w-3.5 h-3.5 opacity-60" />
             </button>
             <a
-              href="https://github.com/bamiebot-maker/tovu"
+              href="https://github.com/AbuJulaybeeb/tovu"
               target="_blank"
               rel="noreferrer"
               className="w-full flex items-center justify-between px-3 py-2 rounded-xl text-xs font-medium text-white/70 hover:bg-white/5 hover:text-white transition"
@@ -542,6 +546,44 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
         </header>
 
         <main className="p-4 sm:p-6 lg:p-7 max-w-[1440px] w-full mx-auto space-y-6">
+          {section === 'telemetry' && (
+            <TelemetryPage
+              telemetry={telemetry}
+              investigations={investigations}
+              setInvestigations={setInvestigations}
+              onRefresh={onRefresh}
+              darkMode={darkMode}
+              initialInvestigationId={expandedId}
+            />
+          )}
+
+          {section === 'evidence' && (
+            <EvidenceRoomPage
+              investigations={investigations}
+              setInvestigations={setInvestigations}
+              darkMode={darkMode}
+              initialInvestigationId={expandedId}
+            />
+          )}
+
+          {section === 'integrations' && (
+            <ConnectorsPage
+              telemetry={telemetry}
+              onRefresh={onRefresh}
+              darkMode={darkMode}
+            />
+          )}
+
+          {section === 'reports' && (
+            <ReportsPage
+              investigations={investigations}
+              setInvestigations={setInvestigations}
+              darkMode={darkMode}
+            />
+          )}
+
+          {section === 'overview' && (
+          <>
           {/* TOP HERO BANNER CARD (Exact Curve "Your workspace, at a glance." style) */}
           <section className="curve-banner-glow rounded-2xl p-6 sm:p-8 text-white relative overflow-hidden border border-white/10">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-6">
@@ -1147,6 +1189,8 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
               </div>
             </div>
           </section>
+          </>
+          )}
         </main>
       </div>
     </div>
