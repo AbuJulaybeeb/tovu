@@ -141,6 +141,8 @@ cp .env.example .env    # local dev only; on Sprites, Connectors hold credential
 npm run dev             # runs Runner (:4200), Coordinator (:4100), and Vite Web (:5173)
 ```
 
+To use sign-in locally, put `CLERK_PUBLISHABLE_KEY=pk_test_...` in `.env.local` and restart `npm run dev`. Without it, **Launch App** opens the dashboard with no account.
+
 ### 2. Verify Quality & Build
 
 ```bash
