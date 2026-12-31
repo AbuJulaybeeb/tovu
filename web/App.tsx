@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Investigation, SandboxTelemetry } from '../shared/types.js';
 import { LandingPage } from './components/LandingPage.js';
+import { useAccountGate } from './auth.js';
 import { CurveWorkspace } from './components/CurveWorkspace.js';
 import { HolidayDesktop } from './components/holiday/HolidayDesktop.js';
 import {
@@ -86,11 +87,13 @@ export default function App() {
     activeButton?.focus({ preventScroll: true });
   }, [mode]);
 
-  const handleLaunchApp = (url?: string) => {
-    setPrefillUrl(url);
-    setView('app');
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
+  const { requireAccount, waiting } = useAccountGate();
+  const handleLaunchApp = (url?: string) =>
+    requireAccount(() => {
+      setPrefillUrl(url);
+      setView('app');
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
 
   const modeSwitcher = (
     <InterfaceModeSwitcher
@@ -117,6 +120,7 @@ export default function App() {
         {view === 'landing' ? (
           <LandingPage
             onLaunchApp={handleLaunchApp}
+            launching={waiting}
             telemetry={telemetry}
             investigationsCount={investigations.length}
             darkMode={darkMode}

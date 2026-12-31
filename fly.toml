@@ -19,3 +19,8 @@ primary_region = 'lhr'
   memory = '1gb'
   cpu_kind = 'shared'
   cpus = 1
+
+[env]
+  # Public by design: it only names the Clerk instance. Never put a Clerk secret key here.
+  CLERK_PUBLISHABLE_KEY = 'pk_test_YnJpZWYtbW9sbHVzay0zNjU0LmNsZXJrLmFjY291bnRzLmRldiQ'
+  AUTH_ALLOWED_ORIGINS = 'https://tovu-coordinator-api.fly.dev'
