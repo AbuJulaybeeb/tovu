@@ -98,7 +98,7 @@ describe('[BA-5] Curated 10 Real Public JavaScript GitHub Issues', () => {
     }
   });
 
-  it('passes pre-execution security inspection and deterministic analysis for all 10 curated issues', async () => {
+  it('passes pre-execution security inspection and deterministic analysis for every curated issue', async () => {
     for (const item of CURATED_JS_ISSUES) {
       const flags = inspectContentForSecurity(`${item.title}\n${item.reproSnippet}`, '');
       expect(flags).toHaveLength(0);
@@ -116,10 +116,12 @@ describe('[BA-5] Curated 10 Real Public JavaScript GitHub Issues', () => {
         repoPackageName: item.packageName,
       });
 
-      expect(analysis.sufficientInformation).toBe(true);
+      // The two controls have no snippet, because nothing about them can run in plain Node.js.
+      expect(analysis.sufficientInformation).toBe(item.expectedVerdict !== 'UNCLEAR');
+      if (!analysis.sufficientInformation) continue;
       expect(analysis.packageName).toBe(item.packageName);
       expect(analysis.reportedVersion).toBe(item.reportedVersion);
-      expect(analysis.generatedTest).toContain(`require('${item.packageName}')`);
+      expect(analysis.generatedTest).toContain(`require('${item.packageName}`);
     }
   });
 

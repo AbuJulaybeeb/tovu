@@ -19,6 +19,8 @@ export interface GitHubIssueData {
   state: string;
   comments: string[];
   repoPackageName: string | null;
+  /** ISO time the issue was opened. */
+  createdAt?: string;
 }
 
 export function parseGitHubIssueUrl(rawUrl: string): ParsedGitHubIssueUrl {
@@ -93,6 +95,7 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
 
   const issueJson = (await issueRes.json()) as {
     title?: string;
+    created_at?: string;
     body?: string | null;
     state?: string;
     user?: { login?: string };
@@ -158,6 +161,7 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
     body: issueJson.body || '',
     author: issueJson.user?.login || 'reporter',
     state: issueJson.state || 'open',
+    createdAt: issueJson.created_at,
     comments,
     repoPackageName,
   };

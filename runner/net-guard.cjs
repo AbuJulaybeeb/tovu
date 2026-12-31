@@ -52,10 +52,46 @@ function blockAction(action) {
   throw err;
 }
 
+/**
+ * Many packages load `http` or `child_process` at the top of a file they never use in a test. They
+ * get a copy with the same names, where constants are real and every function blocks when it is
+ * called. Nothing in the copy leads back to the real module.
+ */
+function inertCopy(value, name, depth = 0) {
+  if (typeof value === 'function') {
+    const blocked = function () {
+      blockAction(`${name}()`);
+    };
+    for (const key of Object.keys(value)) {
+      if (depth < 2) blocked[key] = inertCopy(value[key], `${name}.${key}`, depth + 1);
+    }
+    return blocked;
+  }
+  if (Array.isArray(value)) return value.filter((v) => typeof v !== 'object' && typeof v !== 'function');
+  if (value === null || typeof value !== 'object') return value;
+  const copy = {};
+  if (depth < 2) for (const key of Object.keys(value)) copy[key] = inertCopy(value[key], `${name}.${key}`, depth + 1);
+  return copy;
+}
+
+const PACKAGE_FILE = /[\\/]node_modules[\\/]/;
+const inertCopies = new Map();
+let copying = false;
 const originalLoad = Module._load;
 Module._load = function patchedLoad(request, parent, isMain) {
   if (BLOCKED_MODULES.has(request)) {
-    blockAction(`require("${request}")`);
+    // The test itself has no business with these, so there even loading one is reported.
+    if (!PACKAGE_FILE.test((parent && parent.filename) || '')) blockAction(`require("${request}")`);
+    const name = request.replace('node:', '');
+    if (!inertCopies.has(name)) {
+      copying = true;
+      try {
+        inertCopies.set(name, inertCopy(originalLoad(name, null, false), name));
+      } finally {
+        copying = false;
+      }
+    }
+    return inertCopies.get(name);
   }
   return originalLoad.apply(this, arguments);
 };
@@ -64,7 +100,7 @@ Module._load = function patchedLoad(request, parent, isMain) {
 if (typeof Module.registerHooks === 'function') {
   Module.registerHooks({
     resolve(specifier, context, nextResolve) {
-      if (BLOCKED_MODULES.has(specifier)) blockAction(`import("${specifier}")`);
+      if (!copying && BLOCKED_MODULES.has(specifier)) blockAction(`import("${specifier}")`);
       return nextResolve(specifier, context);
     },
   });
