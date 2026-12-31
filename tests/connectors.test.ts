@@ -94,7 +94,7 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
       req.on('end', () => {
         res.setHeader('Content-Type', 'application/json');
 
-        if (url.includes('/v1/gateway/box/') && url.endsWith('/api/2.0/files/content')) {
+        if (url.includes('/v1/gateway/box/') && url.endsWith('/upload/files/content')) {
           res.end(JSON.stringify({ entries: [{ id: 'box-file-9001' }] }));
           return;
         }
@@ -130,6 +130,10 @@ describe('[BA-6] Fly.io Sprites Connector Gateway Wiring & Zero-Secret Verificat
               user: { login: 'octocat' },
             })
           );
+          return;
+        }
+        if (url.includes('/v1/gateway/github/') && url.endsWith('/repos/ljharb/qs')) {
+          res.end(JSON.stringify({ private: false }));
           return;
         }
         if (url.includes('/v1/gateway/github/') && url.includes('/comments')) {

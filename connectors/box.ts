@@ -87,7 +87,8 @@ export async function exportInvestigationToBox(inv: Investigation): Promise<BoxE
 
   if (connectorUrl || accessToken) {
     const uploadEndpoint = connectorUrl
-      ? buildGatewayEndpoint(connectorUrl, '/api/2.0/files/content')
+      ? // Fly's gateway maps this to upload.box.com; it rejects Box's own /api/2.0 upload path.
+        buildGatewayEndpoint(connectorUrl, '/upload/files/content')
       : 'https://upload.box.com/api/2.0/files/content';
 
     const form = new FormData();

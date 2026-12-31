@@ -96,16 +96,28 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
     body?: string | null;
     state?: string;
     user?: { login?: string };
+    repository_url?: string;
   };
+
+  // Transferred issues redirect, so follow the issue to the repository it lives in now.
+  const liveRepository =
+    issueJson.repository_url?.match(/\/repos\/([^/]+\/[^/]+)$/)?.[1] ?? parsed.repository;
+  const repoUrl = buildGatewayEndpoint(baseUrl, `/repos/${liveRepository}`);
+
+  // Our credential can read its owner's private repositories; whoever submits a URL must not.
+  if (getGitHubConnectorMode() !== 'public-api') {
+    const repoRes = await fetch(repoUrl, { headers, signal: AbortSignal.timeout(8000) });
+    const isPublic = repoRes.ok && ((await repoRes.json()) as { private?: boolean }).private === false;
+    if (!isPublic) {
+      throw new Error(`GitHub issue ${parsed.repository}#${parsed.issueNumber} was not found or is private.`);
+    }
+  }
 
   // Fetch up to 5 comments for additional reproduction context
   let comments: string[] = [];
   try {
     const commentsRes = await fetch(
-      buildGatewayEndpoint(
-        baseUrl,
-        `/repos/${parsed.owner}/${parsed.repo}/issues/${parsed.issueNumber}/comments?per_page=5`
-      ),
+      `${repoUrl}/issues/${parsed.issueNumber}/comments?per_page=5`,
       { headers, signal: AbortSignal.timeout(8000) }
     );
     if (commentsRes.ok) {
@@ -119,13 +131,10 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
   // Try to read package.json from repository root to confirm JavaScript/npm package name
   let repoPackageName: string | null = null;
   try {
-    const pkgRes = await fetch(
-      buildGatewayEndpoint(baseUrl, `/repos/${parsed.owner}/${parsed.repo}/contents/package.json`),
-      {
-        headers,
-        signal: AbortSignal.timeout(8000),
-      }
-    );
+    const pkgRes = await fetch(`${repoUrl}/contents/package.json`, {
+      headers,
+      signal: AbortSignal.timeout(8000),
+    });
     if (pkgRes.ok) {
       const pkgData = (await pkgRes.json()) as { content?: string; encoding?: string };
       if (pkgData.content && pkgData.encoding === 'base64') {
