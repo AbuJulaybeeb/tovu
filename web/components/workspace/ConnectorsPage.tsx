@@ -38,32 +38,32 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
   const cardBg = darkMode ? 'bg-[#121614] border-white/10' : 'bg-white border-black/8';
   const mutedText = darkMode ? 'text-[#98A39D]' : 'text-[#5C6661]';
 
-  const connectors = telemetry?.connectors;
+  const connectors = telemetry?.connectors ?? null;
   const diagnosticCards = [
     {
       name: 'GitHub Connector',
-      mode: connectors?.github ?? 'public-api',
+      mode: connectors ? connectors.github : null,
       icon: FolderGit2,
       detail: 'Read-only public repository issue ingestion (private repositories refused).',
       modesHelp: 'connector (Fly.io Sprites) · token · public-api',
     },
     {
       name: 'AI Model Connector',
-      mode: connectors?.ai ?? 'deterministic-parser',
+      mode: connectors ? connectors.ai : null,
       icon: Brain,
       detail: 'Extracts bug summary, versions, and minimal JS reproduction test.',
       modesHelp: 'connector (Fly.io Sprites) · api-key · deterministic-parser',
     },
     {
       name: 'Box Evidence Vault',
-      mode: connectors?.box ?? 'local-vault',
+      mode: connectors ? connectors.box : null,
       icon: FolderArchive,
       detail: 'Archives evidence bundles to Tovu/Investigations or Tovu/Quarantine.',
       modesHelp: 'connector (Fly.io Sprites) · token · local-vault',
     },
     {
       name: 'Pinecone Duplicate Memory',
-      mode: connectors?.pinecone ?? 'local-semantic',
+      mode: connectors ? connectors.pinecone : null,
       icon: Database,
       detail: 'Semantic vector similarity search across past bug investigations.',
       modesHelp: 'connector (Fly.io Sprites) · api-key · local-semantic',
@@ -96,6 +96,13 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
           Refresh diagnostics
         </button>
       </div>
+
+      {!telemetry && (
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3.5 text-xs text-rose-500 font-medium">
+          Coordinator telemetry is currently unavailable (offline or unreachable). Live connector
+          modes and Runner isolation status cannot be verified until <code className="font-mono">GET /api/health</code> responds.
+        </div>
+      )}
 
       {/* Split-Trust Boundary Visualization */}
       <section className={`rounded-2xl border p-5 space-y-4 ${cardBg}`}>
@@ -169,18 +176,29 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
             </div>
             <ul className={`text-xs space-y-1 ${mutedText}`}>
               <li>
-                • <strong className="font-mono">{telemetry?.runnerEnvKeysCount ?? 0}</strong> env
-                keys · <strong>0</strong> connectors attached
+                •{' '}
+                <strong className="font-mono">
+                  {telemetry ? telemetry.runnerEnvKeysCount : 'Unavailable'}
+                </strong>{' '}
+                env keys · <strong>0</strong> connectors attached
               </li>
               <li className="flex items-center gap-1.5">
                 <WifiOff className="w-3.5 h-3.5 text-[#65A30D] dark:text-[#C4F135]" />
                 Outbound network:{' '}
-                <strong>{telemetry?.runnerNetworkBlocked ? 'Blocked' : 'Unverified'}</strong>
+                <strong>
+                  {telemetry
+                    ? telemetry.runnerNetworkBlocked
+                      ? 'Blocked'
+                      : 'Unverified'
+                    : 'Unavailable'}
+                </strong>
               </li>
               <li>
                 • Restored to clean checkpoint{' '}
-                <code className="font-mono">{telemetry?.lastCheckpointId || 'v1'}</code> after every
-                run
+                <code className="font-mono">
+                  {telemetry ? telemetry.lastCheckpointId || 'v1' : 'unavailable'}
+                </code>{' '}
+                after every run
               </li>
             </ul>
           </div>
@@ -213,7 +231,11 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
                         : 'bg-black/8 text-black/75'
                   }`}
                 >
-                  {isLiveConnector ? 'Sprites Connector' : `Fallback: ${card.mode}`}
+                  {card.mode === null
+                    ? 'Unavailable'
+                    : isLiveConnector
+                      ? 'Sprites Connector'
+                      : `Fallback: ${card.mode}`}
                 </span>
               </div>
               <p className={`text-xs leading-relaxed ${mutedText}`}>{card.detail}</p>

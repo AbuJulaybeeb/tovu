@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -14,6 +14,7 @@ import {
 import type { Investigation, VersionRunSummary } from '../../../shared/types.js';
 import { reviewInvestigation } from '../../actions.js';
 import { VerdictBadge } from '../VerdictBadge.js';
+import { copyToClipboard, mergeEvidencePayload, type EvidencePayload } from './helpers.js';
 
 type EvidenceFilter = 'ALL' | 'REPRODUCED' | 'NOT_REPRODUCED' | 'UNCLEAR' | 'NEEDS_REVIEW';
 
@@ -133,11 +134,19 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
   const [selectedId, setSelectedId] = useState<string>(
     initialInvestigationId || investigations[0]?.id || ''
   );
-  const [liveDetail, setLiveDetail] = useState<Investigation | null>(null);
+  const [liveEvidence, setLiveEvidence] = useState<Partial<EvidencePayload> | null>(null);
   const [evidenceError, setEvidenceError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
   const [copiedTest, setCopiedTest] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     return investigations.filter((inv) => {
@@ -150,45 +159,54 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
   }, [investigations, filter]);
 
   useEffect(() => {
-    if (filtered.length > 0 && !filtered.some((i) => i.id === selectedId)) {
+    if (filtered.length === 0) {
+      setSelectedId('');
+      return;
+    }
+    if (!filtered.some((i) => i.id === selectedId)) {
       setSelectedId(filtered[0].id);
     }
   }, [filtered, selectedId]);
 
   useEffect(() => {
     if (!selectedId) {
-      setLiveDetail(null);
+      setLiveEvidence(null);
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     setEvidenceError(null);
-    fetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`)
+    setLiveEvidence(null);
+    fetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as
-          | { investigation?: Investigation; error?: string }
+          | (Partial<EvidencePayload> & { error?: string })
           | null;
         if (!res.ok) {
           throw new Error(data?.error || `Failed to load evidence (HTTP ${res.status})`);
         }
-        if (!cancelled && data?.investigation) {
-          setLiveDetail(data.investigation);
+        if (data && data.id === selectedId) {
+          setLiveEvidence(data);
         }
       })
       .catch((err) => {
-        if (!cancelled) {
-          setEvidenceError(err instanceof Error ? err.message : 'Could not fetch evidence');
-        }
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setEvidenceError(err instanceof Error ? err.message : 'Could not fetch evidence');
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [selectedId]);
 
   const active = useMemo(() => {
     const fromList = investigations.find((i) => i.id === selectedId) ?? null;
-    if (liveDetail && liveDetail.id === selectedId) return liveDetail;
+    if (!fromList) return null;
+    if (liveEvidence && liveEvidence.id === selectedId) {
+      return mergeEvidencePayload(fromList, liveEvidence);
+    }
     return fromList;
-  }, [investigations, liveDetail, selectedId]);
+  }, [investigations, liveEvidence, selectedId]);
 
   const fixedInLatest = Boolean(
     active?.reportedRuns &&
@@ -203,7 +221,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
     setActionError(null);
     try {
       const updated = await reviewInvestigation(active.id, action);
-      setLiveDetail(updated);
+      setLiveEvidence(null);
       setInvestigations((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : `Could not ${action} investigation`);
@@ -214,9 +232,15 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
 
   const handleCopyTest = async () => {
     if (!active?.generatedTest) return;
-    await navigator.clipboard.writeText(active.generatedTest);
+    setCopyError(null);
+    const ok = await copyToClipboard(active.generatedTest);
+    if (!ok) {
+      setCopyError('Clipboard permission denied in this browser.');
+      return;
+    }
     setCopiedTest(true);
-    setTimeout(() => setCopiedTest(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedTest(false), 1800);
   };
 
   const cardBg = darkMode ? 'bg-[#121614] border-white/10' : 'bg-white border-black/8';
@@ -388,6 +412,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
                 <pre className="p-3.5 rounded-xl bg-[#090B0A] text-[#E8F5E9] text-xs font-mono overflow-x-auto whitespace-pre-wrap break-words max-h-64">
                   {active.generatedTest || '// No test generated yet.'}
                 </pre>
+                {copyError && <p className="text-xs text-rose-500">{copyError}</p>}
               </section>
 
               {/* Security Gate Findings + Approve / Quarantine Controls */}

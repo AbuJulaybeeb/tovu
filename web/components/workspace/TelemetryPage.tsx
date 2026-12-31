@@ -18,6 +18,7 @@ import type {
   SandboxTelemetry,
 } from '../../../shared/types.js';
 import { VerdictBadge } from '../VerdictBadge.js';
+import { copyToClipboard } from './helpers.js';
 
 type PhaseFilter = 'ALL' | 'ANALYSING' | 'SECURITY' | 'RUNNER' | 'CLEANUP' | 'CONNECTOR';
 
@@ -57,8 +58,16 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
   const [paused, setPaused] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
 
   const endRef = useRef<HTMLDivElement | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   useEffect(() => {
     if (!selectedId && investigations.length > 0) {
@@ -81,16 +90,24 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
     es.onerror = () => setStreamStatus('error');
 
     es.addEventListener('log', (e) => {
-      const evt = JSON.parse((e as MessageEvent).data) as InvestigationEvent;
-      setEvents((prev) => (prev.some((x) => x.id === evt.id) ? prev : [...prev, evt]));
+      try {
+        const evt = JSON.parse((e as MessageEvent).data) as InvestigationEvent;
+        setEvents((prev) => (prev.some((x) => x.id === evt.id) ? prev : [...prev, evt]));
+      } catch {
+        setStreamStatus('error');
+      }
     });
 
     es.addEventListener('state', (e) => {
-      const updated = JSON.parse((e as MessageEvent).data) as Investigation;
-      setInvestigations((prev) => {
-        const exists = prev.some((i) => i.id === updated.id);
-        return exists ? prev.map((i) => (i.id === updated.id ? updated : i)) : [updated, ...prev];
-      });
+      try {
+        const updated = JSON.parse((e as MessageEvent).data) as Investigation;
+        setInvestigations((prev) => {
+          const exists = prev.some((i) => i.id === updated.id);
+          return exists ? prev.map((i) => (i.id === updated.id ? updated : i)) : [updated, ...prev];
+        });
+      } catch {
+        setStreamStatus('error');
+      }
     });
 
     return () => {
@@ -130,9 +147,15 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
 
   const handleCopyLogs = async () => {
     if (!plainLogText) return;
-    await navigator.clipboard.writeText(plainLogText);
+    setCopyError(null);
+    const ok = await copyToClipboard(plainLogText);
+    if (!ok) {
+      setCopyError('Clipboard permission denied. Use Export .log instead.');
+      return;
+    }
     setCopied(true);
-    setTimeout(() => setCopied(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopied(false), 1800);
   };
 
   const handleExportLogs = () => {
@@ -258,13 +281,15 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
             <Terminal className="w-4 h-4 text-[#65A30D] dark:text-[#C4F135]" />
           </div>
           <p className="text-lg font-extrabold font-mono truncate">
-            {telemetry?.lastCheckpointId || 'v1 (clean)'}
+            {telemetry ? telemetry.lastCheckpointId || 'v1 (clean)' : 'Unavailable'}
           </p>
           <p className={`text-[11px] font-mono mt-1 truncate ${mutedText}`}>
             Last cleanup:{' '}
-            {telemetry?.lastCleanupAt
-              ? new Date(telemetry.lastCleanupAt).toLocaleTimeString()
-              : 'Pending first run'}
+            {telemetry
+              ? telemetry.lastCleanupAt
+                ? new Date(telemetry.lastCleanupAt).toLocaleTimeString()
+                : 'Pending first run'
+              : 'Coordinator offline'}
           </p>
         </div>
       </section>
@@ -379,6 +404,12 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
             </button>
           </div>
         </div>
+
+        {copyError && (
+          <div className="rounded-lg border border-rose-500/30 bg-rose-500/10 p-2.5 text-xs text-rose-500">
+            {copyError}
+          </div>
+        )}
 
         {/* Full-Height Escaped Plain-Text SSE Console */}
         <div className="rounded-xl overflow-hidden border border-white/10 bg-[#090B0A] text-white">

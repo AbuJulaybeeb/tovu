@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   Copy,
@@ -13,6 +13,7 @@ import {
 import type { Investigation } from '../../../shared/types.js';
 import { exportToBox } from '../../actions.js';
 import { VerdictBadge } from '../VerdictBadge.js';
+import { copyToClipboard, isSafeHttpUrl } from './helpers.js';
 
 interface ReportsPageProps {
   investigations: Investigation[];
@@ -38,6 +39,14 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [copiedReply, setCopiedReply] = useState(false);
+  const [copyError, setCopyError] = useState<string | null>(null);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -60,7 +69,11 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
   }, [investigations, search, verdictFilter, securityFilter, cleanupFilter, boxFilter]);
 
   useEffect(() => {
-    if (filtered.length > 0 && !filtered.some((i) => i.id === selectedId)) {
+    if (filtered.length === 0) {
+      setSelectedId('');
+      return;
+    }
+    if (!filtered.some((i) => i.id === selectedId)) {
       setSelectedId(filtered[0].id);
     }
   }, [filtered, selectedId]);
@@ -75,10 +88,12 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
       setMarkdownReport('');
       return;
     }
-    let cancelled = false;
+    const controller = new AbortController();
     setLoadingReport(true);
     setReportError(null);
-    fetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`)
+    fetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`, {
+      signal: controller.signal,
+    })
       .then(async (res) => {
         const data = (await res.json().catch(() => null)) as
           | { markdownReport?: string; error?: string }
@@ -86,21 +101,18 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         if (!res.ok) {
           throw new Error(data?.error || `Could not load report (HTTP ${res.status})`);
         }
-        if (!cancelled) {
-          setMarkdownReport(data?.markdownReport || '');
-        }
+        setMarkdownReport(data?.markdownReport || '');
       })
       .catch((err) => {
-        if (!cancelled) {
-          setMarkdownReport('');
-          setReportError(err instanceof Error ? err.message : 'Failed to load Markdown report');
-        }
+        if (err instanceof Error && err.name === 'AbortError') return;
+        setMarkdownReport('');
+        setReportError(err instanceof Error ? err.message : 'Failed to load Markdown report');
       })
       .finally(() => {
-        if (!cancelled) setLoadingReport(false);
+        if (!controller.signal.aborted) setLoadingReport(false);
       });
     return () => {
-      cancelled = true;
+      controller.abort();
     };
   }, [selectedId]);
 
@@ -144,9 +156,15 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 
   const handleCopyReply = async () => {
     if (!active?.suggestedReply) return;
-    await navigator.clipboard.writeText(active.suggestedReply);
+    setCopyError(null);
+    const ok = await copyToClipboard(active.suggestedReply);
+    if (!ok) {
+      setCopyError('Clipboard permission denied in this browser.');
+      return;
+    }
     setCopiedReply(true);
-    setTimeout(() => setCopiedReply(false), 1800);
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    copyTimerRef.current = setTimeout(() => setCopiedReply(false), 1800);
   };
 
   const cardBg = darkMode ? 'bg-[#121614] border-white/10' : 'bg-white border-black/8';
@@ -349,7 +367,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                       File: {active.boxExport.fileName} · Exported{' '}
                       {new Date(active.boxExport.exportedAt).toLocaleString()}
                     </p>
-                    {active.boxExport.webUrl && (
+                    {isSafeHttpUrl(active.boxExport.webUrl) && (
                       <a
                         href={active.boxExport.webUrl}
                         target="_blank"
@@ -389,6 +407,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                 <pre className="p-3.5 rounded-xl bg-[#090B0A] text-[#E8F5E9] text-xs font-mono whitespace-pre-wrap break-words max-h-52 overflow-y-auto">
                   {active.suggestedReply || 'No suggested reply generated yet.'}
                 </pre>
+                {copyError && <p className="text-xs text-rose-500">{copyError}</p>}
               </section>
 
               {/* Plain-Text Safe Markdown Report Preview (zero dangerouslySetInnerHTML) */}
