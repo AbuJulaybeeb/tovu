@@ -5,6 +5,7 @@ import { downloadReport, exportToBox } from '../../actions.js';
 import { AlertBox } from './InvestigationWindow.js';
 import { RetroButton } from './RetroButton.js';
 import { investigationBadge } from './investigationBadges.js';
+import { isSafeHttpUrl } from '../workspace/helpers.js';
 
 const FILTERS = {
   all: { label: 'All', test: () => true },
@@ -87,7 +88,7 @@ function VaultRecord({
           <RetroButton size="sm" icon={<Download size={14} />} onClick={() => void attempt(() => downloadReport(inv.id))}>
             Download .md
           </RetroButton>
-          {inv.boxExport ? null : (
+          {inv.boxExport?.mode === 'box-api' ? null : (
             <RetroButton size="sm" icon={<UploadCloud size={14} />} loading={exporting} onClick={() => void sendToBox()}>
               Export to Box
             </RetroButton>
@@ -98,7 +99,7 @@ function VaultRecord({
           <p className="retro-note">
             {inv.boxExport.mode === 'box-api' ? 'Saved to Box in ' : 'Box is not connected, so this was saved on the server as '}
             {inv.boxExport.mode === 'box-api' ? inv.boxExport.folder : inv.boxExport.fileName}.{' '}
-            {inv.boxExport.webUrl ? (
+            {isSafeHttpUrl(inv.boxExport.webUrl) ? (
               <a href={inv.boxExport.webUrl} target="_blank" rel="noreferrer">
                 Open in Box
               </a>

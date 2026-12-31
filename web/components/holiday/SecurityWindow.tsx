@@ -130,6 +130,8 @@ export function SecurityWindow({
   const flagged = investigations.filter((i) => i.securityFlags.length > 0);
   const awaiting = flagged.filter((i) => i.status === 'NEEDS_REVIEW' && i.securityStatus !== 'QUARANTINED');
   const selected = investigations.find((i) => i.id === investigationId) ?? awaiting[0] ?? flagged[0];
+  // A quarantined report never ran, so it left nothing to clean up.
+  const cleaned = investigations.filter((i) => i.reportedRuns);
   const show = (value: string | number | undefined) => (telemetry ? value : 'Checking…');
 
   return (
@@ -204,6 +206,32 @@ export function SecurityWindow({
           </ul>
         </section>
       ) : null}
+
+      <section aria-label="Cleanup history">
+        <p className="retro-eyebrow">Cleanup history</p>
+        {cleaned.length > 0 ? (
+          <ul className="holiday-list holiday-scroll">
+            {cleaned.map((i) => {
+              const cleanup = cleanupBadge(i.cleanupStatus);
+              return (
+                <li key={i.id} className="holiday-list__row">
+                  <span className="holiday-list__main">
+                    <span className="holiday-list__eyebrow">
+                      {i.id} · {i.repository}#{i.issueNumber}
+                    </span>
+                    <span className="holiday-list__title">
+                      {i.cleanupCheckpointId ? `Checkpoint ${i.cleanupCheckpointId}` : 'Workspace wipe, no checkpoint'}
+                    </span>
+                  </span>
+                  <span className={`retro-badge${cleanup.className}`}>{cleanup.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <p className="retro-note">Nothing has run yet, so there is nothing to clean up.</p>
+        )}
+      </section>
     </div>
   );
 }

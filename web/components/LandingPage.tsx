@@ -230,7 +230,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </button>
 
           <nav
-            className={`hidden md:flex items-center gap-8 text-[15px] font-medium ${
+            className={`hidden lg:flex items-center gap-8 text-[15px] font-medium ${
               darkMode ? 'text-white/70' : 'text-[#4B5550]'
             }`}
           >
@@ -612,7 +612,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <div className="lg:col-span-7">
             <div className="rounded-3xl border border-white/10 bg-[#0A0D0B] text-white overflow-hidden shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-[#111513]">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Terminal className="w-4 h-4 text-[#C4F135] mr-1" />
                   {CODE_TABS.map((t, idx) => (
                     <button

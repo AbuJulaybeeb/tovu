@@ -918,6 +918,11 @@
    ========================================================================== */
 
 @media (max-width: 900px) {
+  /* Clears the sticky top bar, which wraps to two rows on phones. */
+  .holiday-window-host {
+    scroll-margin-top: 112px;
+  }
+
   .holiday-desktop {
     height: auto;
     min-height: 100vh;
