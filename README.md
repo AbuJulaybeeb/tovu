@@ -104,6 +104,14 @@ If a bug reproduces on the reported version (`REPRODUCED`) but **not** on the la
 
 ---
 
+## Does It Work?
+
+We gave TOVU only the URLs of 10 closed public GitHub issues, and **9 of 10 verdicts agreed** with what the maintainers or reporters had concluded. It reproduced 6 of 7 real bugs and declined all 3 reports it should not test. A run takes about 13 seconds.
+
+We chose the issues and improved TOVU after an earlier run, so this is not a blind test. The [validation report](docs/VALIDATION.md) has every result, including the one it got wrong.
+
+---
+
 ## Dual-Mode Product Experience
 
 TOVU delivers practical maintainer ergonomics alongside a memorable hackathon identity:
@@ -209,7 +217,8 @@ tovu/
 ├── fixtures/                         10 curated JS bug & security test cases (bami & kb)
 ├── docs/
 │   ├── ARCHITECTURE.md               Two-Sprite isolation & threat model
-│   └── API_CONTRACT.md               Locked REST/SSE schemas (v2)
+│   ├── API_CONTRACT.md               Locked REST/SSE schemas (v2)
+│   └── VALIDATION.md                 Results on 10 real GitHub issues
 ├── .github/workflows/fly-deploy.yml  Auto-deploy to Fly.io on push to main
 ├── Dockerfile & fly.toml             Production build & Fly Machines config  (ajdev)
 └── CONTRIBUTING.md                   Role split, branches & dependencies
