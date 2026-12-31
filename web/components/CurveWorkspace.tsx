@@ -41,6 +41,8 @@ import type {
   VersionRunSummary,
 } from '../../shared/types.js';
 import { TovuLogo } from './TovuLogo.js';
+import { AccountButton, authedFetch } from '../auth.js';
+import { downloadReport, exportToBox, reviewInvestigation } from '../actions.js';
 import { VerdictBadge } from './VerdictBadge.js';
 
 type CurveSection = 'overview' | 'telemetry' | 'evidence' | 'integrations' | 'reports';
@@ -202,6 +204,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
   const [formError, setFormError] = useState<string | null>(null);
   const [copiedReplyId, setCopiedReplyId] = useState<string | null>(null);
   const [exportingId, setExportingId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<{ id: string; message: string } | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
   const terminalEndRef = useRef<HTMLDivElement | null>(null);
@@ -261,7 +264,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
     }
     setSubmitting(true);
     try {
-      const res = await fetch('/api/investigations', {
+      const res = await authedFetch('/api/investigations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -287,52 +290,30 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
     }
   };
 
+  /** Runs an action on one investigation and shows its error beside that investigation. */
+  const act = async (inv: Investigation, action: () => Promise<Investigation | void>) => {
+    setActionError(null);
+    try {
+      const updated = await action();
+      if (updated) setInvestigations((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
+    } catch (err) {
+      setActionError({ id: inv.id, message: err instanceof Error ? err.message : 'Something went wrong. Try again.' });
+    }
+  };
+
   const handleApproval = async (inv: Investigation, action: 'approve' | 'quarantine') => {
     setActionBusy(true);
-    try {
-      const res = await fetch(`/api/investigations/${encodeURIComponent(inv.id)}/approve`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ action }),
-      });
-      if (res.ok) {
-        const updated = (await res.json()) as Investigation;
-        setInvestigations((prev) => prev.map((i) => (i.id === updated.id ? updated : i)));
-      }
-    } finally {
-      setActionBusy(false);
-    }
+    await act(inv, () => reviewInvestigation(inv.id, action));
+    setActionBusy(false);
   };
 
   const handleBoxExport = async (inv: Investigation) => {
     setExportingId(inv.id);
-    try {
-      const res = await fetch(`/api/investigations/${encodeURIComponent(inv.id)}/export`, {
-        method: 'POST',
-      });
-      if (res.ok) {
-        const data = (await res.json()) as { investigation: Investigation };
-        setInvestigations((prev) =>
-          prev.map((i) => (i.id === data.investigation.id ? data.investigation : i))
-        );
-      }
-    } finally {
-      setExportingId(null);
-    }
+    await act(inv, () => exportToBox(inv.id));
+    setExportingId(null);
   };
 
-  const handleDownloadMarkdown = async (inv: Investigation) => {
-    const res = await fetch(`/api/investigations/${encodeURIComponent(inv.id)}/evidence`);
-    if (!res.ok) return;
-    const data = (await res.json()) as { markdownReport: string };
-    const blob = new Blob([data.markdownReport], { type: 'text/markdown' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${inv.id}-evidence-report.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
+  const handleDownloadMarkdown = (inv: Investigation) => act(inv, () => downloadReport(inv.id));
 
   const applyPreset = (preset: (typeof REAL_ISSUE_PRESETS)[number]) => {
     setIssueUrl(preset.issueUrl);
@@ -356,14 +337,9 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
           onClick={onBackToLanding}
           className="flex items-center gap-2.5 cursor-pointer"
         >
-          <TovuLogo size={28} />
-          <span
-            className="text-xl font-extrabold tracking-tight"
-            style={{ fontFamily: "'Syne', sans-serif" }}
-          >
-            tovu<span className="text-[#C4F135]">.</span>
-          </span>
+          <TovuLogo size={36} onDark />
         </button>
+        <AccountButton className="rounded-full bg-[#C4F135] px-3 py-1.5 text-xs font-bold text-[#0A0D0B] cursor-pointer whitespace-nowrap" />
         <button
           type="button"
           onClick={() => setMobileMenuOpen(false)}
@@ -548,10 +524,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
             >
               <Menu className="w-5 h-5" />
             </button>
-            <TovuLogo size={24} />
-            <span className="font-extrabold text-base" style={{ fontFamily: "'Syne', sans-serif" }}>
-              tovu<span className="text-[#84CC16]">.</span>
-            </span>
+            <TovuLogo size={30} onDark={darkMode} />
           </div>
           <div className="flex items-center gap-2">
             {modeSwitcher}
@@ -928,6 +901,12 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
                                 </span>
                               )}
                             </div>
+
+                            {actionError?.id === inv.id && (
+                              <p role="alert" className="rounded-lg bg-rose-500/10 border border-rose-500/30 px-3 py-2 text-xs text-rose-500">
+                                {actionError.message}
+                              </p>
+                            )}
 
                             {/* Security Gate Approval */}
                             {inv.status === 'NEEDS_REVIEW' && (

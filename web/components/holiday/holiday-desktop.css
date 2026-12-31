@@ -2385,3 +2385,132 @@
     display: inline;
   }
 }
+
+/* ==========================================================================
+   Evidence, Security and Vault windows (#19, #20, #21)
+   ========================================================================== */
+
+.holiday-input.holiday-select,
+.holiday-vault-search .holiday-input {
+  padding-left: 12px;
+}
+
+.holiday-select option {
+  color: #0a0d0b;
+  background: #fff;
+}
+
+.holiday-vault-search {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 150px;
+  gap: 8px;
+}
+
+.holiday-row-gap {
+  margin-top: 8px;
+}
+
+.holiday-run-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px;
+}
+
+.holiday-run {
+  min-width: 0;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--retro-border);
+  border-radius: 10px;
+}
+
+.holiday-run__summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 11px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--retro-ink-on-dark);
+  cursor: pointer;
+}
+
+.holiday-run__summary .holiday-list__main {
+  flex: 1 1 180px;
+}
+
+.holiday-run__summary:focus-visible,
+.holiday-list__row--button:focus-visible {
+  outline: 2px solid var(--retro-focus-color);
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.holiday-run__meta {
+  font-family: var(--retro-font-mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--retro-ink-on-dark-muted);
+}
+
+.holiday-run__body {
+  padding: 4px 11px 12px;
+}
+
+.holiday-run > .holiday-output {
+  margin: 0 11px 11px;
+}
+
+.holiday-output {
+  max-height: 180px;
+  margin: 6px 0;
+  padding: 9px 10px;
+  overflow: auto;
+  font-family: var(--retro-font-mono);
+  font-size: 11px;
+  line-height: 1.5;
+  color: #d9f99d;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: rgba(0, 0, 0, 0.4);
+  border-radius: 8px;
+}
+
+.holiday-output--tall {
+  max-height: 320px;
+}
+
+.holiday-list.holiday-list--full {
+  max-height: none;
+  overflow: visible;
+}
+
+.holiday-scroll {
+  max-height: 220px;
+  overflow-y: auto;
+}
+
+.holiday-list__row--button {
+  width: 100%;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.holiday-list__row--button:hover,
+.holiday-list__row--button[aria-pressed='true'] {
+  border-color: rgba(196, 241, 53, 0.5);
+}
+
+.holiday-window-content a {
+  color: var(--retro-lemon);
+}
+
+@media (max-width: 560px) {
+  .holiday-run-grid,
+  .holiday-vault-search {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

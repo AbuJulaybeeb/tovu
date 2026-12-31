@@ -9,21 +9,21 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import type {
-  CleanupStatus,
-  Investigation,
-  SandboxTelemetry,
-} from '../../../shared/types.js';
+import type { Investigation, SandboxTelemetry } from '../../../shared/types.js';
+import { AccountButton } from '../../auth.js';
+import { TovuLogo } from '../TovuLogo.js';
 import { InterfaceModeSwitcher, type InterfaceMode } from '../InterfaceModeSwitcher.js';
 import { RetroWindow } from './RetroWindow.js';
 import { InvestigationWindow } from './InvestigationWindow.js';
 import { LiveTerminalWindow } from './LiveTerminalWindow.js';
+import { EvidenceWindow } from './EvidenceWindow.js';
+import { SecurityWindow } from './SecurityWindow.js';
+import { VaultWindow } from './VaultWindow.js';
 import { TovuMascot } from './TovuMascot.js';
 import { HolidayWallpaper } from './HolidayWallpaper.js';
 import {
   MASCOT_STATE_META,
   deriveMascotState,
-  getLatestInvestigation,
   mascotBadgeClass,
 } from './mascotState.js';
 import './holiday-desktop.css';
@@ -73,7 +73,7 @@ const APPS: DesktopAppDef[] = [
   {
     id: 'terminal',
     label: 'Live Terminal',
-    description: 'Runner telemetry and event stream shell',
+    description: 'Live log of each investigation',
     icon: Terminal,
     accent: 'emerald',
     defaultWidth: 480,
@@ -81,26 +81,26 @@ const APPS: DesktopAppDef[] = [
   {
     id: 'evidence',
     label: 'Evidence Viewer',
-    description: 'Latest verdict and cleanup evidence',
+    description: 'Verdict, runs and reproduction test',
     icon: FileText,
     accent: 'sky',
-    defaultWidth: 500,
+    defaultWidth: 560,
   },
   {
     id: 'security',
     label: 'Security Centre',
-    description: 'Air-gap status and security flags',
+    description: 'Review flagged reports',
     icon: ShieldCheck,
     accent: 'crimson',
-    defaultWidth: 500,
+    defaultWidth: 560,
   },
   {
     id: 'vault',
     label: 'Evidence Vault',
-    description: 'Cleanup status and vault shell',
+    description: 'Past investigations, replies and Box',
     icon: Archive,
     accent: 'gold',
-    defaultWidth: 470,
+    defaultWidth: 560,
   },
 ];
 
@@ -154,45 +154,6 @@ function topVisibleId(windows: WindowMap): HolidayDesktopAppId | null {
   return topId;
 }
 
-/* --------------------------------------------------------------------------
-   Small window-content helpers
-   -------------------------------------------------------------------------- */
-
-function investigationBadge(inv: Investigation): { text: string; className: string } {
-  if (inv.status === 'NEEDS_REVIEW') {
-    return { text: 'NEEDS REVIEW', className: ' retro-badge--danger' };
-  }
-  if (inv.verdict === 'REPRODUCED') {
-    return { text: 'REPRODUCED', className: ' retro-badge--success' };
-  }
-  if (inv.verdict === 'NOT_REPRODUCED') {
-    return { text: 'NOT REPRODUCED', className: ' retro-badge--warning' };
-  }
-  if (inv.status === 'COMPLETED') {
-    return { text: 'UNTRIAGED', className: ' retro-badge--info' };
-  }
-  const text = (inv.verdict === 'PENDING' ? inv.status : inv.verdict).replace(/_/g, ' ');
-  return {
-    text,
-    className: inv.verdict === 'UNCLEAR' ? ' retro-badge--danger' : '',
-  };
-}
-
-function cleanupBadge(cleanup: CleanupStatus): { text: string; className: string } {
-  if (cleanup === 'CONFIRMED') return { text: 'CLEANUP CONFIRMED', className: ' retro-badge--success' };
-  if (cleanup === 'FAILED') return { text: 'CLEANUP FAILED', className: ' retro-badge--danger' };
-  return { text: 'CLEANUP PENDING', className: ' retro-badge--warning' };
-}
-
-function PlaceholderNote({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="holiday-placeholder">
-      <span className="retro-badge retro-badge--dark">Preview shell</span>
-      <p>{children}</p>
-    </div>
-  );
-}
-
 interface WindowContentProps {
   investigations: Investigation[];
   telemetry: SandboxTelemetry | null;
@@ -201,294 +162,14 @@ interface WindowContentProps {
   onInvestigationChange: (investigation: Investigation) => void;
   onOpenSecurity: (investigationId: string) => void;
   focusedSecurityId: string | null;
+  evidenceId: string | null;
+  onSelectEvidence: (investigationId: string) => void;
+  onSelectSecurity: (investigationId: string) => void;
+  onOpenEvidence: (investigationId: string) => void;
   selectedInvestigationId: string | null;
   onOpenTerminal: (investigationId: string) => void;
   onOpenInvestigationCentre: () => void;
   onSelectedInvestigationChange: (investigationId: string | null) => void;
-}
-
-function TerminalContent({ telemetry }: WindowContentProps) {
-  const runner = telemetry?.runnerOnline ? 'Online' : telemetry ? 'Offline' : 'Checking…';
-  const network = telemetry?.runnerNetworkBlocked
-    ? 'Blocked'
-    : telemetry
-      ? 'Open'
-      : 'Checking…';
-
-  return (
-    <div className="holiday-window-content">
-      <div className="holiday-content-head">
-        <div>
-          <p className="retro-eyebrow">Runner stream</p>
-          <h3 className="retro-heading retro-heading--md">Runner status preview</h3>
-        </div>
-        <span className="retro-badge retro-badge--info">Issue #16</span>
-      </div>
-
-      <div className="holiday-kv-grid">
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Runner</span>
-          <span className="holiday-kv__value">{runner}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Outbound network</span>
-          <span className="holiday-kv__value">{network}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Runner env keys</span>
-          <span className="holiday-kv__value">{telemetry ? telemetry.runnerEnvKeysCount : '—'}</span>
-        </div>
-      </div>
-
-      <div className="holiday-empty holiday-empty--compact">
-        <Terminal size={22} aria-hidden="true" />
-        <p>Terminal stream not connected in this preview.</p>
-        <span>The Live Terminal window and SSE event stream arrive in Issue #16. No fake log output is shown.</span>
-      </div>
-    </div>
-  );
-}
-
-function EvidenceContent({ investigations }: WindowContentProps) {
-  const latest = getLatestInvestigation(investigations);
-  const verdict = latest ? investigationBadge(latest) : null;
-  const cleanup = latest ? cleanupBadge(latest.cleanupStatus) : null;
-
-  return (
-    <div className="holiday-window-content">
-      <div className="holiday-content-head">
-        <div>
-          <p className="retro-eyebrow">Latest evidence</p>
-          <h3 className="retro-heading retro-heading--md">Evidence summary</h3>
-        </div>
-        <span className="retro-badge">Preview shell</span>
-      </div>
-
-      {latest ? (
-        <>
-          <div className="holiday-evidence-card">
-            <span className="holiday-list__eyebrow">
-              {latest.repository}#{latest.issueNumber}
-            </span>
-            <p className="holiday-evidence-card__title">{latest.issueTitle}</p>
-            <div className="retro-row">
-              {verdict ? <span className={`retro-badge${verdict.className}`}>{verdict.text}</span> : null}
-              {cleanup ? <span className={`retro-badge${cleanup.className}`}>{cleanup.text}</span> : null}
-              {latest.packageName ? (
-                <span className="retro-badge">
-                  {latest.packageName}
-                  {latest.reportedVersion ? `@${latest.reportedVersion}` : ''}
-                </span>
-              ) : null}
-            </div>
-          </div>
-          <p className="retro-note">
-            Summary read from the latest live investigation. Detailed evidence views arrive in a
-            later issue.
-          </p>
-        </>
-      ) : (
-        <div className="holiday-empty">
-          <FileText size={24} aria-hidden="true" />
-          <p>No evidence yet.</p>
-          <span>Evidence records appear here after an investigation completes.</span>
-        </div>
-      )}
-
-      <PlaceholderNote>
-        This window is a structural shell for Issue #14. The full Evidence Viewer arrives in a
-        later issue.
-      </PlaceholderNote>
-    </div>
-  );
-}
-
-function SecurityContent({ investigations, telemetry, focusedSecurityId }: WindowContentProps) {
-  const flagged = investigations.filter(
-    (inv) => inv.securityStatus === 'FLAGGED' || inv.status === 'NEEDS_REVIEW'
-  ).length;
-  const needsReview = investigations.filter((inv) => inv.status === 'NEEDS_REVIEW').length;
-  const linked = focusedSecurityId
-    ? investigations.find((inv) => inv.id === focusedSecurityId)
-    : undefined;
-
-  const coordinator = telemetry?.coordinatorOnline ? 'Online' : telemetry ? 'Offline' : 'Checking…';
-  const runner = telemetry?.runnerOnline ? 'Online' : telemetry ? 'Offline' : 'Checking…';
-  const network = telemetry?.runnerNetworkBlocked
-    ? 'Blocked'
-    : telemetry
-      ? 'Open'
-      : 'Checking…';
-
-  return (
-    <div className="holiday-window-content">
-      <div className="holiday-content-head">
-        <div>
-          <p className="retro-eyebrow">Air-gap boundary</p>
-          <h3 className="retro-heading retro-heading--md">Security overview</h3>
-        </div>
-        <span className="retro-badge retro-badge--danger">
-          {flagged} flagged
-        </span>
-      </div>
-
-      <div className="holiday-kv-grid">
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Coordinator</span>
-          <span className="holiday-kv__value">{coordinator}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Runner</span>
-          <span className="holiday-kv__value">{runner}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Outbound network</span>
-          <span className="holiday-kv__value">{network}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Runner env keys</span>
-          <span className="holiday-kv__value">{telemetry ? telemetry.runnerEnvKeysCount : '—'}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Awaiting review</span>
-          <span className="holiday-kv__value">{needsReview}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Flagged records</span>
-          <span className="holiday-kv__value">{flagged}</span>
-        </div>
-      </div>
-
-      {focusedSecurityId ? (
-        linked ? (
-          <div className="holiday-evidence-card holiday-security-linked" aria-label="Linked investigation">
-            <span className="holiday-list__eyebrow">
-              Linked from Investigation Centre · {linked.id}
-            </span>
-            <p className="holiday-evidence-card__title">
-              {linked.repository}#{linked.issueNumber} — {linked.issueTitle || 'Untitled issue'}
-            </p>
-            <div className="retro-row">
-              <span className="retro-badge retro-badge--danger">
-                {linked.status.replace(/_/g, ' ')}
-              </span>
-              <span className="retro-badge retro-badge--dark">
-                {linked.securityStatus.replace(/_/g, ' ')}
-              </span>
-              <span className="retro-badge">{linked.securityFlags.length} flags</span>
-            </div>
-            {linked.securityFlags.length > 0 ? (
-              <ul className="holiday-flag-list" aria-label="Linked investigation security flags">
-                {linked.securityFlags.map((flag, index) => (
-                  <li key={`${flag.id}-${flag.category}-${index}`} className="holiday-flag">
-                    <div className="holiday-flag__head">
-                      <span className="retro-badge retro-badge--danger">
-                        {flag.severity.replace(/_/g, ' ')}
-                      </span>
-                      <span className="holiday-flag__category">
-                        {flag.category.replace(/_/g, ' ')}
-                      </span>
-                      {flag.id ? <span className="holiday-flag__id">{flag.id}</span> : null}
-                    </div>
-                    {flag.reason ? <p className="holiday-flag__reason">{flag.reason}</p> : null}
-                    {flag.snippet ? (
-                      <code className="holiday-flag__snippet">{flag.snippet}</code>
-                    ) : null}
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="retro-note">
-                No detailed security flags are recorded for this investigation.
-              </p>
-            )}
-            <p className="retro-note">
-              This identifier links the two windows. Approval and quarantine controls remain outside
-              this preview shell.
-            </p>
-          </div>
-        ) : (
-          <div className="holiday-empty holiday-empty--compact">
-            <ShieldCheck size={22} aria-hidden="true" />
-            <p>Linked investigation is not in the current list.</p>
-            <span>Refresh the Investigation Centre to reload it.</span>
-          </div>
-        )
-      ) : null}
-
-      <p className="retro-note">
-        Values come from the existing App-level <span className="retro-mono">/api/health</span> and
-        investigation list. This shell adds no new API calls.
-      </p>
-
-      <PlaceholderNote>
-        This is the Issue #14 security window shell. Full approval and quarantine controls arrive
-        in a later issue.
-      </PlaceholderNote>
-    </div>
-  );
-}
-
-function VaultContent({ investigations }: WindowContentProps) {
-  const confirmed = investigations.filter((inv) => inv.cleanupStatus === 'CONFIRMED');
-  const failed = investigations.filter((inv) => inv.cleanupStatus === 'FAILED').length;
-  const pending = investigations.filter((inv) => inv.cleanupStatus === 'PENDING').length;
-
-  return (
-    <div className="holiday-window-content">
-      <div className="holiday-content-head">
-        <div>
-          <p className="retro-eyebrow">Cleanup ledger</p>
-          <h3 className="retro-heading retro-heading--md">Cleanup summary</h3>
-        </div>
-        <span className="retro-badge retro-badge--success">
-          {confirmed.length} confirmed
-        </span>
-      </div>
-
-      <div className="holiday-kv-grid holiday-kv-grid--three">
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Cleanup confirmed</span>
-          <span className="holiday-kv__value">{confirmed.length}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Pending</span>
-          <span className="holiday-kv__value">{pending}</span>
-        </div>
-        <div className="holiday-kv">
-          <span className="holiday-kv__label">Failed</span>
-          <span className="holiday-kv__value">{failed}</span>
-        </div>
-      </div>
-
-      {confirmed.length > 0 ? (
-        <ul className="holiday-list" aria-label="Confirmed cleanups">
-          {confirmed.slice(0, 3).map((inv) => (
-            <li key={inv.id} className="holiday-list__row">
-              <div className="holiday-list__main">
-                <span className="holiday-list__eyebrow">
-                  {inv.repository}#{inv.issueNumber}
-                </span>
-                <span className="holiday-list__title">{inv.issueTitle}</span>
-              </div>
-              <span className="retro-badge retro-badge--success">CLEANUP CONFIRMED</span>
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <div className="holiday-empty holiday-empty--compact">
-          <Archive size={22} aria-hidden="true" />
-          <p>No confirmed cleanups yet.</p>
-          <span>Runner cleanup checkpoints appear here when an investigation finishes.</span>
-        </div>
-      )}
-
-      <PlaceholderNote>
-        This is the Issue #14 vault shell. Evidence Vault storage and Box export arrive in a later
-        issue.
-      </PlaceholderNote>
-    </div>
-  );
 }
 
 function renderWindowContent(id: HolidayDesktopAppId, props: WindowContentProps) {
@@ -516,11 +197,32 @@ function renderWindowContent(id: HolidayDesktopAppId, props: WindowContentProps)
         />
       );
     case 'evidence':
-      return <EvidenceContent {...props} />;
+      return (
+        <EvidenceWindow
+          investigations={props.investigations}
+          investigationId={props.evidenceId ?? props.selectedInvestigationId}
+          onSelect={props.onSelectEvidence}
+        />
+      );
     case 'security':
-      return <SecurityContent {...props} />;
+      return (
+        <SecurityWindow
+          investigations={props.investigations}
+          telemetry={props.telemetry}
+          investigationId={props.focusedSecurityId}
+          onSelect={props.onSelectSecurity}
+          onInvestigationChange={props.onInvestigationChange}
+          onOpenTerminal={props.onOpenTerminal}
+        />
+      );
     case 'vault':
-      return <VaultContent {...props} />;
+      return (
+        <VaultWindow
+          investigations={props.investigations}
+          onInvestigationChange={props.onInvestigationChange}
+          onOpenEvidence={props.onOpenEvidence}
+        />
+      );
     default:
       return null;
   }
@@ -587,6 +289,7 @@ export function HolidayDesktop({
   const [isCompact, setIsCompact] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [securityFocusId, setSecurityFocusId] = useState<string | null>(null);
+  const [evidenceId, setEvidenceId] = useState<string | null>(null);
   const [selectedInvestigationId, setSelectedInvestigationId] = useState<string | null>(null);
 
   const workspaceRef = useRef<HTMLDivElement | null>(null);
@@ -785,6 +488,14 @@ export function HolidayDesktop({
     [openApp]
   );
 
+  const openEvidenceForInvestigation = useCallback(
+    (investigationId: string) => {
+      setEvidenceId(investigationId);
+      openApp('evidence');
+    },
+    [openApp]
+  );
+
   const openTerminalForInvestigation = useCallback(
     (investigationId: string) => {
       setSelectedInvestigationId(investigationId);
@@ -920,6 +631,10 @@ export function HolidayDesktop({
     onInvestigationChange,
     onOpenSecurity: openSecurityForInvestigation,
     focusedSecurityId: securityFocusId,
+    evidenceId,
+    onSelectEvidence: setEvidenceId,
+    onSelectSecurity: setSecurityFocusId,
+    onOpenEvidence: openEvidenceForInvestigation,
     selectedInvestigationId,
     onOpenTerminal: openTerminalForInvestigation,
     onOpenInvestigationCentre: () => openApp('investigations'),
@@ -935,20 +650,9 @@ export function HolidayDesktop({
         {/* Top bar with TOVU brand, live status and the mode switcher */}
         <header className="holiday-topbar">
           <div className="holiday-topbar__brand">
-            <span className="retro-shell-logo">
-              <img
-                src="/tovu-crest-icon.png"
-                alt="TOVU crest"
-                width={34}
-                height={34}
-                className="h-[34px] w-[34px] object-contain"
-              />
-            </span>
+            <TovuLogo size={36} onDark />
             <div>
               <p className="holiday-topbar__title">
-                <span>
-                  tovu<span className="retro-shell-title-dot">.</span>
-                </span>
                 <span className="retro-shell-edition">Holiday</span>
               </p>
               <p className="holiday-topbar__subtitle">1998 Desktop · Seasonal workspace</p>
@@ -970,6 +674,7 @@ export function HolidayDesktop({
               </span>
             </div>
             <InterfaceModeSwitcher mode={mode} onChange={onModeChange} variant="holiday" />
+            <AccountButton className="retro-btn retro-btn--primary retro-btn--sm" />
           </div>
         </header>
 
@@ -1072,17 +777,9 @@ export function HolidayDesktop({
             aria-label="Start menu"
           >
             <div className="holiday-start-menu__header">
-              <img
-              src="/tovu-crest-icon.png"
-              alt="TOVU crest"
-              width={28}
-              height={28}
-              className="h-7 w-7 object-contain"
-            />
+              <TovuLogo size={30} onDark />
               <div>
-                <p className="holiday-start-menu__title">
-                  tovu<span className="retro-shell-title-dot">.</span> Holiday
-                </p>
+                <p className="holiday-start-menu__title">Holiday</p>
                 <p className="holiday-start-menu__subtitle">Desktop applications</p>
               </div>
             </div>
@@ -1131,7 +828,7 @@ export function HolidayDesktop({
             aria-controls="holiday-start-menu"
           >
             <img
-              src="/tovu-crest-icon.png"
+              src="/favicon.png"
               alt=""
               width={16}
               height={16}

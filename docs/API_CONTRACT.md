@@ -41,6 +41,19 @@ export type CleanupStatus = 'PENDING' | 'CONFIRMED' | 'FAILED';
 
 ## 2. REST & SSE Endpoints
 
+### 2.0 Sign-in, limits and ownership
+Reading is public. The three `POST` routes need `Authorization: Bearer <Clerk session token>`; the web app sends it through `authedFetch` (`web/auth.tsx`).
+
+| Status | Meaning |
+|---|---|
+| `401` | Not signed in, or the session is expired, forged or from another site |
+| `403` | `approve` / `export` on an investigation someone else started |
+| `429` | Usage limit reached: `USAGE_LIMIT_PER_USER` (10) or `USAGE_LIMIT_TOTAL` (100) per rolling 24 hours |
+| `503` | A production deployment has no `CLERK_PUBLISHABLE_KEY`, so it is read-only |
+
+- `GET /api/config` returns `{ clerkPublishableKey: string | null }`. The key is public, and the Coordinator verifies sessions with Clerk's public keys, so no Clerk secret is stored anywhere.
+- Without a key, local development needs no account.
+
 ### 2.1 `GET /health` & `GET /api/health`
 - `GET /health`: Lightweight liveness probe (`{ status: "ok", service: "tovu-coordinator", node, timestamp }`).
 - `GET /api/health`: Returns live `SandboxTelemetry` consumed by the UI header, Security Centre, and Connectors panel:

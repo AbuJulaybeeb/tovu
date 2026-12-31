@@ -1,6 +1,7 @@
 /**
  * Full pipeline check against a running Coordinator wired to the real Runner.
  *   COORDINATOR_URL=http://127.0.0.1:18100 npx tsx infra/verify-pipeline.ts
+ * Needs TOVU_OPERATOR_TOKEN, the same value the Coordinator was deployed with.
  * From a laptop: fly sprites proxy -s tovu-coordinator 18100:8080
  */
 import type { Investigation, InvestigationEvent, SandboxTelemetry } from '../shared/types.js';
@@ -14,7 +15,7 @@ const check = (name: string, ok: boolean, detail: unknown = '') => {
 const post = async (path: string, body: unknown) => {
   const r = await fetch(base + path, {
     method: 'POST',
-    headers: { 'content-type': 'application/json' },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.TOVU_OPERATOR_TOKEN}` },
     body: JSON.stringify(body),
   });
   return { status: r.status, body: (await r.json()) as Investigation };

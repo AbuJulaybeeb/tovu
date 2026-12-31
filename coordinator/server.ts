@@ -1,7 +1,7 @@
 import 'dotenv/config';
 import path from 'node:path';
 import fs from 'node:fs';
-import express from 'express';
+import express, { type RequestHandler } from 'express';
 import cors from 'cors';
 import { z } from 'zod';
 import {
@@ -16,6 +16,14 @@ import {
   createAndStartInvestigation,
   sseBus,
 } from './orchestrator.js';
+import { getPublishableKey, requireSignIn, viewerOf } from './auth.js';
+import {
+  assignSubmission,
+  mayManage,
+  releaseSubmission,
+  reserveSubmission,
+  UsageLimitError,
+} from './usage.js';
 import { fetchRunnerHealth, resolveRunnerUrl, type RunnerHealth } from './runner-client.js';
 import { getGitHubConnectorMode, parseGitHubIssueUrl } from '../connectors/github.js';
 import { getAiConnectorMode } from './analyzer.js';
@@ -85,8 +93,18 @@ export function createCoordinatorApp() {
     res.json(telemetry);
   });
 
+  // Reading is public. Everything that spends credit or acts on a report needs an account.
+  app.get('/api/config', (_req, res) => {
+    res.json({ clerkPublishableKey: getPublishableKey() });
+  });
+
+  const requireOwner: RequestHandler<{ id: string }> = (req, res, next) => {
+    if (mayManage(viewerOf(req as never), req.params.id)) return next();
+    res.status(403).json({ error: 'Only the person who started this investigation can do this.' });
+  };
+
   // 1. POST /api/investigations
-  app.post('/api/investigations', async (req, res) => {
+  app.post('/api/investigations', requireSignIn, async (req, res) => {
     const parsed = CreateInvestigationSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid request payload', details: parsed.error.flatten() });
@@ -101,10 +119,18 @@ export function createCoordinatorApp() {
         return;
       }
 
-      const inv = await createAndStartInvestigation(parsed.data);
+      const reservation = reserveSubmission(viewerOf(req));
+      let inv: Investigation;
+      try {
+        inv = await createAndStartInvestigation(parsed.data);
+      } catch (err) {
+        releaseSubmission(reservation);
+        throw err;
+      }
+      assignSubmission(reservation, inv.id);
       res.status(201).json(inv);
     } catch (err) {
-      res.status(400).json({
+      res.status(err instanceof UsageLimitError ? 429 : 400).json({
         error: err instanceof Error ? err.message : 'Unable to create investigation',
       });
     }
@@ -192,7 +218,7 @@ export function createCoordinatorApp() {
   });
 
   // 6. POST /api/investigations/:id/approve
-  app.post('/api/investigations/:id/approve', async (req, res) => {
+  app.post('/api/investigations/:id/approve', requireSignIn, requireOwner, async (req, res) => {
     const parsed = ApproveSchema.safeParse(req.body || {});
     if (!parsed.success) {
       res.status(400).json({ error: 'Invalid approval action' });
@@ -208,7 +234,7 @@ export function createCoordinatorApp() {
   });
 
   // 7. POST /api/investigations/:id/export (Box Evidence Vault)
-  app.post('/api/investigations/:id/export', async (req, res) => {
+  app.post('/api/investigations/:id/export', requireSignIn, requireOwner, async (req, res) => {
     const inv = getInvestigation(req.params.id);
     if (!inv) {
       res.status(404).json({ error: `Investigation ${req.params.id} not found` });

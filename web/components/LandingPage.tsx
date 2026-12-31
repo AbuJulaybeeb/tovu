@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import type { SandboxTelemetry } from '../../shared/types.js';
 import { TovuLogo } from './TovuLogo.js';
+import { AccountButton } from '../auth.js';
 
 interface LandingPageProps {
   onLaunchApp: (prefillUrl?: string) => void;
@@ -220,15 +221,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+            aria-label="TOVU, back to top"
             className="flex shrink-0 items-center gap-2.5 text-left cursor-pointer"
           >
-            <TovuLogo size={34} />
-            <span
-              className="hidden text-xl font-extrabold tracking-tight sm:inline"
-              style={{ fontFamily: "'Syne', sans-serif" }}
-            >
-              tovu<span className="text-[#A3E635]">.</span>
-            </span>
+            <TovuLogo size={44} onDark={darkMode} letteringClassName="hidden sm:inline" />
           </button>
 
           <nav
@@ -252,6 +248,13 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             {modeSwitcher}
+            <span className="hidden sm:inline-flex">
+              <AccountButton
+                className={`h-10 rounded-full border px-4 text-sm font-bold cursor-pointer whitespace-nowrap ${
+                  darkMode ? 'border-white/15 text-white hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
+                }`}
+              />
+            </span>
             <button
               type="button"
               onClick={onToggleDarkMode}
@@ -291,14 +294,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
         />
 
         <div className="relative mx-auto max-w-5xl text-center space-y-7">
-          <img
-            src="/tovu-crest.png"
-            alt="TOVU crest"
-            width={160}
-            height={160}
-            loading="eager"
-            className="mx-auto h-24 w-24 sm:h-32 sm:w-32 object-contain drop-shadow-[0_24px_48px_rgba(196,241,53,0.28)]"
-          />
           <div
             className={`inline-flex items-center gap-2 rounded-full border px-4 py-1.5 text-xs font-bold tracking-wide ${
               darkMode
@@ -664,8 +659,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       >
         <div className="mx-auto max-w-7xl flex flex-col sm:flex-row items-center justify-between gap-4 text-xs opacity-70">
           <div className="flex items-center gap-2.5">
-            <TovuLogo size={24} />
-            <span className="font-bold">tovu.</span>
+            <TovuLogo size={28} onDark={darkMode} />
             <span>· Reproduce the bug. Not the risk.</span>
           </div>
           <div className="flex items-center gap-5 font-mono">
