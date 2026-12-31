@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ClerkProvider, UserButton, useAuth, useClerk } from '@clerk/react';
 
 /** Whether this deployment has sign-in. Local development without a Clerk key runs without it. */
@@ -15,11 +15,24 @@ interface AccountGate {
   requireAccount: (then: () => void) => void;
   /** Someone asked to go on, but Clerk is still loading. */
   waiting: boolean;
+  /** Undefined while Clerk is loading or switching sessions, and when there is no sign-in. */
+  signedIn?: boolean;
 }
 
 const AccountGateContext = createContext<AccountGate>({ requireAccount: (then) => then(), waiting: false });
 
 export const useAccountGate = () => useContext(AccountGateContext);
+
+/** Calls `onSignOut` when a signed-in person signs out, here or in another tab. */
+export function useOnSignOut(onSignOut: () => void) {
+  const { signedIn } = useAccountGate();
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (signedIn === undefined) return;
+    if (wasSignedIn.current && !signedIn) onSignOut();
+    wasSignedIn.current = signedIn;
+  }, [signedIn, onSignOut]);
+}
 
 /** If Clerk cannot load, go on without an account: reading is public, and actions still ask. */
 const CLERK_TIMEOUT_MS = 20_000;
@@ -49,8 +62,12 @@ function ClerkGate({ children }: { children: React.ReactNode }) {
   }, [pending, isLoaded, isSignedIn, client]);
 
   const gate = useMemo<AccountGate>(
-    () => ({ requireAccount: (then) => setPending(() => then), waiting: Boolean(pending) && !isLoaded }),
-    [pending, isLoaded]
+    () => ({
+      requireAccount: (then) => setPending(() => then),
+      waiting: Boolean(pending) && !isLoaded,
+      signedIn: isSignedIn,
+    }),
+    [pending, isLoaded, isSignedIn]
   );
   return <AccountGateContext.Provider value={gate}>{children}</AccountGateContext.Provider>;
 }
