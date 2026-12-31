@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Investigation, SandboxTelemetry } from '../shared/types.js';
 import { LandingPage } from './components/LandingPage.js';
-import { useAccountGate } from './auth.js';
+import { useAccountGate, useOnSignOut } from './auth.js';
 import { CurveWorkspace } from './components/CurveWorkspace.js';
 import { HolidayDesktop } from './components/holiday/HolidayDesktop.js';
 import {
@@ -94,6 +94,15 @@ export default function App() {
       setView('app');
       window.scrollTo({ top: 0, behavior: 'smooth' });
     });
+
+  // The landing page belongs to Modern Curve, so leave Holiday as well.
+  const returnToLanding = useCallback(() => {
+    setPrefillUrl(undefined);
+    setView('landing');
+    setMode('modern');
+    window.scrollTo({ top: 0 });
+  }, []);
+  useOnSignOut(returnToLanding);
 
   const modeSwitcher = (
     <InterfaceModeSwitcher
