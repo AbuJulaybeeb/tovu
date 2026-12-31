@@ -10,27 +10,18 @@ ORG=${FLY_ORG:-jibril-raji-qasim}
 SPRITE=${RUNNER_SPRITE:-tovu-runner-base}
 T=(-o "$ORG" -s "$SPRITE")
 NODE=/usr/local/share/mise/installs/node/26.10.0/bin/node
+source infra/boot-service.sh
 BUILD=$(mktemp -d); trap 'rm -rf "$BUILD"' EXIT
 
 in_sprite() { fly sprites exec "${T[@]}" --no-port-forward -- "$@"; }
 register() { # $1 = checkpoint id
-  CHECKPOINT=$1 NODE=$NODE node -e '
-    const { RUNNER_SHARED_SECRET, CHECKPOINT, NODE } = process.env;
-    const env = {
+  CHECKPOINT=$1 node -e '
+    const { RUNNER_SHARED_SECRET, CHECKPOINT } = process.env;
+    console.log(JSON.stringify({
       NODE_ENV: "production", RUNNER_HOST: "0.0.0.0", RUNNER_PORT: "8080",
       RUNNER_ISOLATION: "namespace", RUNNER_WORK_DIR: "/var/lib/tovu/work",
       RUNNER_CHECKPOINT_ID: CHECKPOINT, RUNNER_SHARED_SECRET,
-    };
-    const keep = Object.keys(env).join(",");
-    console.log(JSON.stringify({
-      process: {
-        argv: ["/usr/bin/sudo", "-n", `--preserve-env=${keep}`, NODE, "/opt/tovu-runner/server.mjs"],
-        cwd: "/opt/tovu-runner",
-        env,
-      },
-      endpoint: { port: 8080, protocol: "http" },
-      desired_state: "running", restart: "always", description: "TOVU isolated Runner",
-    }));' | fly sprites services register "${T[@]}" http -f -
+    }));' | install_boot_service tovu-runner root /opt/tovu-runner "$NODE" /opt/tovu-runner/server.mjs
 }
 
 echo "1/5 egress policy"
@@ -44,7 +35,7 @@ cp runner/net-guard.cjs "$BUILD/"
 tar -C "$BUILD" -cz . | fly sprites exec "${T[@]}" --stdin -- sudo sh -c \
   'rm -rf /opt/tovu-runner && mkdir -p /opt/tovu-runner /var/lib/tovu/work && tar -xzf - --no-same-owner -C /opt/tovu-runner && chmod -R a+rX /opt/tovu-runner && rm -f /var/lib/tovu/job-in-progress'
 
-# A checkpoint captures the service definition as well as the disk, and the Runner must
+# A checkpoint captures the server's settings along with the rest of the disk, and the Runner must
 # restore the checkpoint it was started from. So: register with the next ID, snapshot, and
 # insist the snapshot got that ID.
 latest_checkpoint() {
