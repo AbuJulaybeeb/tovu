@@ -17,10 +17,11 @@ import {
 } from 'lucide-react';
 import type { SandboxTelemetry } from '../../shared/types.js';
 import { TovuLogo } from './TovuLogo.js';
-import { AccountButton } from '../auth.js';
 
 interface LandingPageProps {
   onLaunchApp: (prefillUrl?: string) => void;
+  /** Launch was clicked and sign-up is still loading. */
+  launching: boolean;
   telemetry: SandboxTelemetry | null;
   investigationsCount: number;
   darkMode: boolean;
@@ -179,6 +180,7 @@ if (reported.passedWithoutBugCount === 3) return { verdict: 'NOT_REPRODUCED' };`
 
 export const LandingPage: React.FC<LandingPageProps> = ({
   onLaunchApp,
+  launching,
   telemetry,
   investigationsCount,
   darkMode,
@@ -248,13 +250,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
           <div className="flex items-center gap-2 sm:gap-2.5">
             {modeSwitcher}
-            <span className="hidden sm:inline-flex">
-              <AccountButton
-                className={`h-10 rounded-full border px-4 text-sm font-bold cursor-pointer whitespace-nowrap ${
-                  darkMode ? 'border-white/15 text-white hover:bg-white/10' : 'border-black/10 hover:bg-black/5'
-                }`}
-              />
-            </span>
             <button
               type="button"
               onClick={onToggleDarkMode}
@@ -273,7 +268,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               onClick={() => onLaunchApp()}
               className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#C4F135] hover:bg-[#d2f857] text-[#0A0D0B] py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg shadow-[#C4F135]/20 transition hover:scale-[1.02] cursor-pointer sm:gap-3 sm:pl-5"
             >
-              <span>Launch App</span>
+              <span>{launching ? 'Loading…' : 'Launch App'}</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0D0B] text-[#C4F135] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                 <ArrowUpRight className="h-4 w-4" />
               </span>
@@ -349,7 +344,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               type="submit"
               className="inline-flex items-center justify-center gap-2 rounded-full bg-[#C4F135] hover:bg-[#d2f857] text-[#0A0D0B] px-6 py-3 text-sm font-bold shadow-lg transition cursor-pointer whitespace-nowrap"
             >
-              Investigate Now
+              {launching ? 'Loading…' : 'Investigate Now'}
               <ArrowRight className="w-4 h-4" />
             </button>
           </form>
