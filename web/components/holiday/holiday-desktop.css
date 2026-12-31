@@ -992,6 +992,12 @@
     width: 100% !important;
     max-width: 100%;
     max-height: none;
+    scroll-margin-top: 124px;
+  }
+
+  /* Keeps the sticky taskbar off whatever is scrolled to. */
+  .holiday-window-host :is(button, a, input, select, textarea) {
+    scroll-margin-block: 124px 84px;
   }
 
   .holiday-window-host > .retro-window {

@@ -45,28 +45,24 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
       mode: connectors ? connectors.github : null,
       icon: FolderGit2,
       detail: 'Read-only public repository issue ingestion (private repositories refused).',
-      modesHelp: 'connector (Fly.io Sprites) · token · public-api',
     },
     {
       name: 'AI Model Connector',
       mode: connectors ? connectors.ai : null,
       icon: Brain,
       detail: 'Extracts bug summary, versions, and minimal JS reproduction test.',
-      modesHelp: 'connector (Fly.io Sprites) · api-key · deterministic-parser',
     },
     {
       name: 'Box Evidence Vault',
       mode: connectors ? connectors.box : null,
       icon: FolderArchive,
       detail: 'Archives evidence bundles to Tovu/Investigations or Tovu/Quarantine.',
-      modesHelp: 'connector (Fly.io Sprites) · token · local-vault',
     },
     {
       name: 'Pinecone Duplicate Memory',
       mode: connectors ? connectors.pinecone : null,
       icon: Database,
       detail: 'Semantic vector similarity search across past bug investigations.',
-      modesHelp: 'connector (Fly.io Sprites) · api-key · local-semantic',
     },
   ];
 
@@ -171,7 +167,7 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
                     : 'bg-amber-500/15 text-amber-500'
                 }`}
               >
-                {telemetry?.runnerOnline ? 'ISOLATED' : 'OFFLINE'}
+                {telemetry?.runnerOnline ? 'ONLINE' : 'OFFLINE'}
               </span>
             </div>
             <ul className={`text-xs space-y-1 ${mutedText}`}>
@@ -194,11 +190,13 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
                 </strong>
               </li>
               <li>
-                • Restored to clean checkpoint{' '}
-                <code className="font-mono">
-                  {telemetry ? telemetry.lastCheckpointId || 'v1' : 'unavailable'}
-                </code>{' '}
-                after every run
+                {telemetry?.lastCheckpointId ? (
+                  <>
+                    • Last restored to checkpoint <code className="font-mono">{telemetry.lastCheckpointId}</code>
+                  </>
+                ) : (
+                  '• Wiped after every run'
+                )}
               </li>
             </ul>
           </div>
@@ -212,14 +210,13 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
           const isLiveConnector = card.mode === 'connector';
           return (
             <div key={card.name} className={`rounded-2xl border p-5 space-y-3 ${cardBg}`}>
-              <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-2.5">
-                  <div className="w-9 h-9 rounded-xl bg-[#C4F135]/15 flex items-center justify-center text-[#65A30D] dark:text-[#C4F135]">
+                  <div className="w-9 h-9 shrink-0 rounded-xl bg-[#C4F135]/15 flex items-center justify-center text-[#65A30D] dark:text-[#C4F135]">
                     <Icon className="w-4 h-4" />
                   </div>
                   <div>
                     <h3 className="text-sm font-bold">{card.name}</h3>
-                    <p className={`text-[11px] font-mono ${mutedText}`}>{card.modesHelp}</p>
                   </div>
                 </div>
                 <span
@@ -235,7 +232,7 @@ export const ConnectorsPage: React.FC<ConnectorsPageProps> = ({
                     ? 'Unavailable'
                     : isLiveConnector
                       ? 'Sprites Connector'
-                      : `Fallback: ${card.mode}`}
+                      : `Using ${card.mode.replace(/-/g, ' ')}`}
                 </span>
               </div>
               <p className={`text-xs leading-relaxed ${mutedText}`}>{card.detail}</p>

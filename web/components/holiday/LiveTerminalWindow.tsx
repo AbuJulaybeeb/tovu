@@ -254,7 +254,9 @@ export function LiveTerminalWindow({
 
   // Auto-scroll to newest log.
   useEffect(() => {
-    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+    // Scroll the log alone: scrollIntoView would also drag the whole page along on a phone.
+    const log = endRef.current?.parentElement;
+    log?.scrollTo({ top: log.scrollHeight, behavior: 'smooth' });
   }, [logs, clearNonce]);
 
   const handleClear = () => {

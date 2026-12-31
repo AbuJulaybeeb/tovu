@@ -98,10 +98,9 @@ export function getLatestInvestigation(
  *    hidden by another investigation's active state.
  * 2. Any active investigation (queued, analysing, inspecting, preparing,
  *    executing, evaluating) -> scanning.
- * 3. Latest investigation with confirmed cleanup -> CONFIRMED. This is shown
- *    even when that investigation also has a reproduced or not-reproduced
- *    verdict, so the cleanup confirmation stays visible.
- * 4. Latest investigation verdict -> REPRODUCED / NOT_REPRODUCED.
+ * 3. Latest investigation verdict -> REPRODUCED / NOT_REPRODUCED.
+ * 4. Latest investigation without one, but with confirmed cleanup -> CONFIRMED. A verdict comes
+ *    first because every finished run is also cleaned up, which would always hide it.
  * 5. Anything else, including missing or unknown values -> idle.
  */
 export function deriveMascotState(
@@ -124,9 +123,9 @@ export function deriveMascotState(
   const latest = getLatestInvestigation(valid);
   if (!latest) return 'idle';
 
-  if (latest.cleanupStatus === 'CONFIRMED') return 'CONFIRMED';
   if (latest.verdict === 'REPRODUCED') return 'REPRODUCED';
   if (latest.verdict === 'NOT_REPRODUCED') return 'NOT_REPRODUCED';
+  if (latest.cleanupStatus === 'CONFIRMED') return 'CONFIRMED';
 
   return 'idle';
 }

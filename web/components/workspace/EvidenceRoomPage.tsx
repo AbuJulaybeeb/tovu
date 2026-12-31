@@ -82,10 +82,10 @@ function RunMatrixColumn({
                     a.networkBlockedAttempts > 0
                       ? 'bg-rose-500/15 text-rose-500'
                       : a.matchedBugSignature
-                        ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400'
+                        ? 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-400'
                         : a.exitCode === 0
                           ? 'bg-[#C4F135]/25 text-[#365314] dark:text-[#C4F135]'
-                          : 'bg-amber-500/15 text-amber-600'
+                          : 'bg-amber-500/15 text-amber-800 dark:text-amber-400'
                   }`}
                 >
                   {a.matchedBugSignature
@@ -98,7 +98,7 @@ function RunMatrixColumn({
               <div className="flex flex-wrap items-center gap-2 font-mono text-[11px] opacity-75">
                 <span>exit: {a.exitCode ?? 'KILL'}</span>
                 <span>· {a.durationMs}ms</span>
-                <span>· netBlocked: {a.networkBlockedAttempts}</span>
+                <span>· blocked calls: {a.networkBlockedAttempts}</span>
               </div>
             </div>
 
@@ -152,7 +152,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
     return investigations.filter((inv) => {
       if (filter === 'ALL') return true;
       if (filter === 'NEEDS_REVIEW') {
-        return inv.status === 'NEEDS_REVIEW' || inv.securityStatus === 'FLAGGED';
+        return inv.status === 'NEEDS_REVIEW';
       }
       return inv.verdict === filter;
     });
@@ -167,6 +167,9 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
       setSelectedId(filtered[0].id);
     }
   }, [filtered, selectedId]);
+
+  // Evidence loaded while a job was running is out of date once that job moves on.
+  const revision = investigations.find((i) => i.id === selectedId)?.updatedAt;
 
   useEffect(() => {
     if (!selectedId) {
@@ -197,7 +200,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
     return () => {
       controller.abort();
     };
-  }, [selectedId]);
+  }, [selectedId, revision]);
 
   const active = useMemo(() => {
     const fromList = investigations.find((i) => i.id === selectedId) ?? null;
@@ -278,7 +281,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
                     : 'bg-black/5 text-black/75 hover:bg-black/10'
               }`}
             >
-              {f.replace('_', ' ')}
+              {f.replace(/_/g, ' ')}
             </button>
           );
         })}
@@ -286,7 +289,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Left Selector List */}
-        <aside className={`lg:col-span-4 rounded-2xl border p-3.5 space-y-2 max-h-[75vh] overflow-y-auto ${cardBg}`}>
+        <aside className={`lg:col-span-4 rounded-2xl border p-3.5 space-y-2 max-h-[40vh] lg:max-h-[75vh] overflow-y-auto ${cardBg}`}>
           <div className="flex items-center justify-between px-1 pb-2 border-b border-current/10">
             <span className="text-xs font-bold">Investigations ({filtered.length})</span>
           </div>
@@ -330,7 +333,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
         </aside>
 
         {/* Right Deep-Dive Evidence Panel */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 min-w-0 space-y-5">
           {evidenceError && (
             <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 p-3 text-xs text-rose-500 font-medium">
               {evidenceError}
@@ -352,7 +355,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
                     <p className={`text-xs font-mono ${mutedText}`}>
                       {active.repository}#{active.issueNumber} · {active.packageName || 'unknown package'}
                     </p>
-                    <h2 className="text-lg font-extrabold mt-0.5">{active.issueTitle}</h2>
+                    <h2 className="text-lg font-extrabold mt-0.5 break-words">{active.issueTitle}</h2>
                   </div>
                   <div className="flex items-center gap-2">
                     {fixedInLatest && (
@@ -365,7 +368,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
                   </div>
                 </div>
 
-                <p className="text-xs leading-relaxed">
+                <p className="text-xs leading-relaxed break-words">
                   {active.verdictReason || 'Awaiting execution verdict.'}
                 </p>
 
@@ -427,7 +430,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
                     Security Gate Inspection ({active.securityStatus})
                   </h3>
 
-                  {(active.status === 'NEEDS_REVIEW' || active.securityStatus === 'FLAGGED') && (
+                  {active.status === 'NEEDS_REVIEW' && (
                     <div className="flex items-center gap-2">
                       <button
                         type="button"

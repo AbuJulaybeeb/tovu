@@ -144,6 +144,30 @@ export async function authedFetch(url: string, init: RequestInit = {}): Promise<
   return fetch(url, { ...init, headers });
 }
 
+/**
+ * Signing out, for a visible "Log out" button. `signedIn` is false when nobody is, and when the
+ * deployment has no sign-in. `useOnSignOut` then returns people to the landing page.
+ */
+export function useLogOut() {
+  const { signedIn } = useAccountGate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const logOut = async () => {
+    if (busy || !clerk) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await clerk.signOut();
+    } catch {
+      setError('Could not log out. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { signedIn: Boolean(signedIn), busy, error, logOut };
+}
+
 function ClerkAccountButton({ className }: { className: string }) {
   const { isLoaded, isSignedIn } = useAuth();
   const client = useClerk();

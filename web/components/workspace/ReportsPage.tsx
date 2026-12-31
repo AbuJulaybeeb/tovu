@@ -83,6 +83,9 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     [investigations, selectedId]
   );
 
+  // The report changes as its investigation progresses.
+  const revision = active?.updatedAt;
+
   useEffect(() => {
     if (!selectedId) {
       setMarkdownReport('');
@@ -114,7 +117,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     return () => {
       controller.abort();
     };
-  }, [selectedId]);
+  }, [selectedId, revision]);
 
   const handleDownloadMarkdown = () => {
     if (!active || !markdownReport) return;
@@ -254,7 +257,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
         {/* Archive List */}
-        <aside className={`lg:col-span-4 rounded-2xl border p-3.5 space-y-2 max-h-[75vh] overflow-y-auto ${cardBg}`}>
+        <aside className={`lg:col-span-4 rounded-2xl border p-3.5 space-y-2 max-h-[40vh] lg:max-h-[75vh] overflow-y-auto ${cardBg}`}>
           <div className="px-1 pb-2 border-b border-current/10 text-xs font-bold">
             Archived Reports ({filtered.length})
           </div>
@@ -295,7 +298,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
         </aside>
 
         {/* Report Preview + Export + Reply Center */}
-        <div className="lg:col-span-8 space-y-5">
+        <div className="lg:col-span-8 min-w-0 space-y-5">
           {!active ? (
             <div className={`rounded-2xl border p-8 text-center ${cardBg}`}>
               <p className={`text-sm ${mutedText}`}>Select an investigation to preview or export its report.</p>
@@ -309,7 +312,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                     <p className={`text-xs font-mono ${mutedText}`}>
                       {active.id} · {active.repository}#{active.issueNumber}
                     </p>
-                    <h2 className="text-lg font-extrabold mt-0.5">{active.issueTitle}</h2>
+                    <h2 className="text-lg font-extrabold mt-0.5 break-words">{active.issueTitle}</h2>
                   </div>
                   <VerdictBadge verdict={active.verdict} status={active.status} />
                 </div>
@@ -357,13 +360,14 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
                   >
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="font-bold">
-                        Box Folder: <code className="font-mono">{active.boxExport.folder}</code>
+                        {active.boxExport.mode === 'box-api' ? 'Box folder: ' : 'Box is not connected. Saved on the server for '}
+                        <code className="font-mono">{active.boxExport.folder}</code>
                       </span>
                       <span className="font-mono text-[11px] px-2 py-0.5 rounded bg-[#C4F135]/20 text-[#3F6212] dark:text-[#C4F135] font-bold">
                         mode: {active.boxExport.mode}
                       </span>
                     </div>
-                    <p className={`font-mono text-[11px] ${mutedText}`}>
+                    <p className={`font-mono text-[11px] break-words ${mutedText}`}>
                       File: {active.boxExport.fileName} · Exported{' '}
                       {new Date(active.boxExport.exportedAt).toLocaleString()}
                     </p>
