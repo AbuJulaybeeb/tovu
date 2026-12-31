@@ -18,7 +18,7 @@ import type {
   SandboxTelemetry,
 } from '../../../shared/types.js';
 import { VerdictBadge } from '../VerdictBadge.js';
-import { copyToClipboard } from './helpers.js';
+import { copyToClipboard, scrollToEnd } from './helpers.js';
 
 type PhaseFilter = 'ALL' | 'ANALYSING' | 'SECURITY' | 'RUNNER' | 'CLEANUP' | 'CONNECTOR';
 
@@ -60,7 +60,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
   const [copied, setCopied] = useState(false);
   const [copyError, setCopyError] = useState<string | null>(null);
 
-  const endRef = useRef<HTMLDivElement | null>(null);
+  const logRef = useRef<HTMLDivElement | null>(null);
   const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -128,7 +128,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
 
   useEffect(() => {
     if (!paused) {
-      endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      scrollToEnd(logRef.current);
     }
   }, [filteredEvents, paused]);
 
@@ -233,7 +233,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
             {telemetry ? (telemetry.coordinatorOnline ? 'Online' : 'Offline') : 'Unavailable'}
           </p>
           <p className={`text-[11px] font-mono mt-1 ${mutedText}`}>
-            Runs completed: {telemetry?.totalRunsCompleted ?? 0}
+            Jobs completed: {telemetry?.totalRunsCompleted ?? 'unknown'}
           </p>
         </div>
 
@@ -247,10 +247,10 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
             />
           </div>
           <p className="text-lg font-extrabold">
-            {telemetry ? (telemetry.runnerOnline ? 'Online · Isolated' : 'Offline') : 'Unavailable'}
+            {telemetry ? (telemetry.runnerOnline ? 'Online' : 'Offline') : 'Unavailable'}
           </p>
           <p className={`text-[11px] font-mono mt-1 ${mutedText}`}>
-            Env keys inside Runner: {telemetry?.runnerEnvKeysCount ?? 0}
+            Env keys inside Runner: {telemetry?.runnerEnvKeysCount ?? 'unknown'}
           </p>
         </div>
 
@@ -281,7 +281,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
             <Terminal className="w-4 h-4 text-[#65A30D] dark:text-[#C4F135]" />
           </div>
           <p className="text-lg font-extrabold font-mono truncate">
-            {telemetry ? telemetry.lastCheckpointId || 'v1 (clean)' : 'Unavailable'}
+            {telemetry ? telemetry.lastCheckpointId || 'None yet' : 'Unavailable'}
           </p>
           <p className={`text-[11px] font-mono mt-1 truncate ${mutedText}`}>
             Last cleanup:{' '}
@@ -413,13 +413,13 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
 
         {/* Full-Height Escaped Plain-Text SSE Console */}
         <div className="rounded-xl overflow-hidden border border-white/10 bg-[#090B0A] text-white">
-          <div className="px-4 py-2.5 border-b border-white/10 flex items-center justify-between text-[11px] font-mono text-white/60">
-            <span>/api/investigations/{selectedId || ':id'}/events</span>
+          <div className="px-4 py-2.5 border-b border-white/10 flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-[11px] font-mono text-white/60">
+            <span className="break-all">/api/investigations/{selectedId || ':id'}/events</span>
             <span>
               Showing {filteredEvents.length} of {events.length} events (plain text escaped)
             </span>
           </div>
-          <div className="p-4 font-mono text-xs space-y-1.5 min-h-[380px] max-h-[60vh] overflow-y-auto">
+          <div ref={logRef} className="p-4 font-mono text-xs space-y-1.5 min-h-[240px] sm:min-h-[380px] max-h-[60vh] overflow-y-auto">
             {filteredEvents.length === 0 ? (
               <p className="text-white/45">
                 {selectedId
@@ -428,18 +428,17 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
               </p>
             ) : (
               filteredEvents.map((ev) => (
-                <div key={ev.id} className="flex items-start gap-2.5 leading-relaxed">
+                <div key={ev.id} className="flex flex-wrap sm:flex-nowrap items-start gap-x-2.5 leading-relaxed">
                   <span className="text-white/40 shrink-0">
                     {new Date(ev.timestamp).toLocaleTimeString()}
                   </span>
                   <span className="text-[#C4F135] font-bold shrink-0">[{ev.phase}]</span>
-                  <span className={`break-words whitespace-pre-wrap ${levelColor(ev.level)}`}>
+                  <span className={`min-w-0 break-words whitespace-pre-wrap ${levelColor(ev.level)}`}>
                     {ev.message}
                   </span>
                 </div>
               ))
             )}
-            <div ref={endRef} />
           </div>
         </div>
       </section>

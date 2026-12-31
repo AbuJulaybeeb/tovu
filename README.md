@@ -1,13 +1,15 @@
 <div align="center">
-  <img src="./assets/tovu-logo.svg" alt="TOVU logo: a red beetle knitted into a green and cream Nordic sweater swatch" width="260" />
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/tovu-wordmark-on-dark.png" />
+    <img src="./assets/tovu-wordmark.png" alt="TOVU: a green beetle crest shaped like a T, followed by the letters ovu" width="300" />
+  </picture>
 
-  <h1>TOVU</h1>
   <p><strong>AI-Powered Secure Bug Reproduction Agent</strong></p>
   <p><em>Reproduce the bug. Not the risk.</em></p>
 
   <p>
     <a href="https://fly.io"><img src="https://img.shields.io/badge/Fly.io-Hack--mas%202026-14532D?style=for-the-badge" alt="Fly.io Hack-mas 2026" /></a>
-    <a href="https://tovu-coordinator-api.fly.dev/"><img src="https://img.shields.io/badge/Live%20Demo-Fly.io-1B5E20?style=for-the-badge" alt="Live Demo on Fly.io" /></a>
+    <a href="https://tovu-coordinator-api.fly.dev/"><img src="https://img.shields.io/badge/Interface%20Preview-Fly.io-1B5E20?style=for-the-badge" alt="Interface preview on Fly.io" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-EAB308?style=for-the-badge" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/TypeScript-React%2019%20%2B%20Node%2024-B91C1C?style=for-the-badge" alt="TypeScript React 19 + Node 24" />
     <img src="https://img.shields.io/badge/Runtime-Fly.io%20Sprites-0F172A?style=for-the-badge" alt="Fly.io Sprites" />
@@ -53,7 +55,7 @@ TOVU combines two tightly integrated engines into one controlled split-trust inv
 | Stage | What Happens | Security Guarantee |
 | :--- | :--- | :--- |
 | **1. Submit Issue** | Maintainer pastes a GitHub issue URL (`POST /api/investigations`). | Read-only GitHub ingestion; TOVU **never** auto-comments or closes issues. |
-| **2. Security Inspection** | `coordinator/security.ts` scans issue text, comments, and generated scripts across 6 threat rule families (`PI`, `SH`, `NET`, `OBF`, `FS`). | All issue content is treated as untrusted data; suspicious reports halt in `NEEDS_REVIEW` for explicit human `approve` or `quarantine`. |
+| **2. Security Inspection** | `coordinator/security.ts` scans issue text, comments, and generated scripts with 6 threat rules (prompt injection, credential probes, shell, network, obfuscation, file system). | All issue content is treated as untrusted data; suspicious reports halt in `NEEDS_REVIEW` for explicit human `approve` or `quarantine`. |
 | **3. Tarball Prep & Test Gen** | `coordinator/analyzer.ts` generates a minimal JS test and `connectors/npm.ts` downloads npm tarballs on the Coordinator. | AI has zero direct execution authority; downloading packages on the Coordinator lets the Runner stay **100% offline**. |
 | **4. Isolated Execution** | Approved test runs inside `tovu-runner-base` (3 clean runs on `reportedVersion` + 3 clean runs on `latestVersion`). | Runner has **zero third-party credentials**, **zero Sprites Connectors**, host-enforced egress lockdown + `net-guard.cjs`, and strict timeout/output caps. |
 | **5. Deterministic Verdict** | `coordinator/verdict.ts` evaluates all runs strictly via deterministic rules (`REPRODUCED`, `NOT_REPRODUCED`, `UNCLEAR`). | AI explains evidence and drafts replies, but **never invents the verdict**. |
@@ -75,8 +77,8 @@ flowchart LR
         VER["Deterministic Verdict Engine"]
     end
 
-    COORD -->|"Sprites Connector Gateway\n(Org-Level Secrets Only)"| CONN["Connectors\nAI Model | GitHub | Pinecone | Box"]
-    COORD -->|"Approved Job + Base64 Tarballs\n(RUNNER_URL/run)"| RUN["Isolated Runner Sprite (tovu-runner-base)\n(Zero Keys • Air-Gapped • Checkpoint v1)"]
+    COORD -->|"Sprites Connector Gateway\n(Org-Level Secrets Only)"| CONN["Connectors\nGemini | GitHub | Pinecone | Box"]
+    COORD -->|"Approved Job + Base64 Tarballs\n(RUNNER_URL/run)"| RUN["Isolated Runner Sprite (tovu-runner-base)\n(Zero Keys • Air-Gapped • Clean checkpoint)"]
     RUN -->|"Bounded Plain-Text Evidence\n+ Cleanup Confirmation"| COORD
 ```
 
@@ -96,7 +98,7 @@ Verdicts are computed independently for both the **reported version** and the **
 | :--- | :--- |
 | **`REPRODUCED`** | All 3 runs are valid **and** trigger the reported failure signature. |
 | **`NOT_REPRODUCED`** | All 3 runs are valid, complete the reported steps, **and** do not trigger the reported failure. *(Note: `NOT_REPRODUCED` never implies the report is fake or invalid.)* |
-| **`UNCLEAR`** | Missing info, setup error, flaky/disagreeing runs, or an unrelated error. |
+| **`UNCLEAR`** | Missing info, a test that checks no result, setup error, flaky/disagreeing runs, or an unrelated error. |
 
 If a bug reproduces on the reported version (`REPRODUCED`) but **not** on the latest version (`NOT_REPRODUCED`), TOVU highlights that the issue may already be resolved in a newer release.
 
@@ -117,8 +119,8 @@ TOVU delivers practical maintainer ergonomics alongside a memorable hackathon id
 | :--- | :--- |
 | **Frontend** | Vite 6, React 19, TypeScript, Tailwind CSS v4, Lucide Icons |
 | **Coordinator Backend** | Node.js (≥ 24.0.0), Express 5, Built-in `node:sqlite` (WAL), Zod, Server-Sent Events (SSE) |
-| **Sandbox Infrastructure** | Fly.io Sprites (`tovu-coordinator` & `tovu-runner-base`, checkpoint restore per job), pure-Node USTAR extractor, `runner/net-guard.cjs`, Fly Machines (`tovu-coordinator-api`) |
-| **Secure Integrations** | Fly.io Sprites Connectors — Pluggable AI Model, GitHub API, **Pinecone** (duplicate memory), **Box** (evidence vault) |
+| **Sandbox Infrastructure** | Fly.io Sprites (`tovu-coordinator` & `tovu-runner-base`, checkpoint restore per job), pure-Node USTAR extractor, `runner/net-guard.cjs`, a Fly Machine for the interface preview (`tovu-coordinator-api`) |
+| **Secure Integrations** | Fly.io Sprites Connectors — **Google Gemini** (reads the issue and writes the test), GitHub API, **Pinecone** (duplicate memory), **Box** (evidence vault) |
 | **Testing & Quality** | Vitest (`npm test`), TypeScript strict check (`npm run lint`) |
 
 ---
@@ -141,6 +143,8 @@ cp .env.example .env    # local dev only; on Sprites, Connectors hold credential
 npm run dev             # runs Runner (:4200), Coordinator (:4100), and Vite Web (:5173)
 ```
 
+To use sign-in locally, put `CLERK_PUBLISHABLE_KEY=pk_test_...` in `.env.local` and restart `npm run dev`. Without it, **Launch App** opens the dashboard with no account.
+
 ### 2. Verify Quality & Build
 
 ```bash
@@ -151,7 +155,7 @@ npm run build           # Production Vite bundle (dist/web)
 
 ### 3. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
 
-- **Live Web & Coordinator App (Fly Machines):** https://tovu-coordinator-api.fly.dev/ (`GET /health`, `GET /api/health`)
+- **Preview copy (Fly Machine):** https://tovu-coordinator-api.fly.dev/ is built from `main` for looking at the interface. It is not a Sprite: it has no Sprites Connectors, runs tests in a child process on the same machine, and forgets its history when it sleeps. Everything described above happens on the two Sprites below.
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
 - **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`; `v1` is the empty baseline, `infra/deploy-runner.sh` snapshots the current one)
 
@@ -168,8 +172,8 @@ fly sprites checkpoint list -o jibril-raji-qasim -s tovu-runner-base
 ```text
 tovu/
 ├── assets/
-│   ├── tovu-logo.svg                 TOVU knitted-beetle logo (vector source)
-│   ├── tovu-logo.png                 1024px transparent PNG export
+│   ├── tovu-wordmark.png             TOVU logo for light pages (tovu-wordmark-on-dark.png for dark)
+│   ├── tovu-logo.svg, .png           Previous knitted-beetle logo
 │   └── tovu-crest.png                Previous crest logo
 ├── coordinator/                      Persistent Coordinator Control Plane    (ajdev & bami)
 │   ├── server.ts                     Express 5 REST, SSE & static web server

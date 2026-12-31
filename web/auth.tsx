@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { ClerkProvider, UserButton, useAuth, useClerk } from '@clerk/react';
 
 /** Whether this deployment has sign-in. Local development without a Clerk key runs without it. */
@@ -10,16 +10,58 @@ let clerk: ClerkClient | null = null;
 // A popup keeps the page, and whatever was typed into its form, in place.
 const SIGN_IN = { withSignUp: true, oauthFlow: 'popup' } as const;
 
+// Clerk's windows use the site's own colours from index.css, so they follow dark mode too.
+const APPEARANCE: React.ComponentProps<typeof ClerkProvider>['appearance'] = {
+  variables: {
+    colorPrimary: 'var(--accent-lemon)',
+    colorPrimaryForeground: '#0a0d0b',
+    colorBackground: 'var(--bg-surface)',
+    colorForeground: 'var(--text-primary)',
+    colorMuted: 'var(--bg-surface-2)',
+    colorMutedForeground: 'var(--text-secondary)',
+    colorNeutral: 'var(--text-primary)',
+    colorInput: 'var(--bg-surface)',
+    colorInputForeground: 'var(--text-primary)',
+    colorRing: 'var(--accent-lemon-dark)',
+    colorModalBackdrop: 'rgba(10, 13, 11, 0.6)',
+    borderRadius: '0.75rem',
+    fontFamily: "'Inter', sans-serif",
+  },
+  elements: {
+    headerTitle: { fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif", fontWeight: 800 },
+    formButtonPrimary: { fontWeight: 700 },
+    socialButtonsBlockButtonText: { color: 'var(--text-primary)' },
+    // Lime text is unreadable on white.
+    footerActionLink: { color: 'var(--accent-text)', '&:hover': { color: 'var(--accent-text)' } },
+    formFieldAction: { color: 'var(--accent-text)' },
+    formResendCodeLink: { color: 'var(--accent-text)' },
+    identityPreviewEditButton: { color: 'var(--accent-text)' },
+  },
+};
+
 interface AccountGate {
   /** Runs `then` once somebody is signed in, asking them to sign up first when nobody is. */
   requireAccount: (then: () => void) => void;
   /** Someone asked to go on, but Clerk is still loading. */
   waiting: boolean;
+  /** Undefined while Clerk is loading or switching sessions, and when there is no sign-in. */
+  signedIn?: boolean;
 }
 
 const AccountGateContext = createContext<AccountGate>({ requireAccount: (then) => then(), waiting: false });
 
 export const useAccountGate = () => useContext(AccountGateContext);
+
+/** Calls `onSignOut` when a signed-in person signs out, here or in another tab. */
+export function useOnSignOut(onSignOut: () => void) {
+  const { signedIn } = useAccountGate();
+  const wasSignedIn = useRef(false);
+  useEffect(() => {
+    if (signedIn === undefined) return;
+    if (wasSignedIn.current && !signedIn) onSignOut();
+    wasSignedIn.current = signedIn;
+  }, [signedIn, onSignOut]);
+}
 
 /** If Clerk cannot load, go on without an account: reading is public, and actions still ask. */
 const CLERK_TIMEOUT_MS = 20_000;
@@ -49,8 +91,12 @@ function ClerkGate({ children }: { children: React.ReactNode }) {
   }, [pending, isLoaded, isSignedIn, client]);
 
   const gate = useMemo<AccountGate>(
-    () => ({ requireAccount: (then) => setPending(() => then), waiting: Boolean(pending) && !isLoaded }),
-    [pending, isLoaded]
+    () => ({
+      requireAccount: (then) => setPending(() => then),
+      waiting: Boolean(pending) && !isLoaded,
+      signedIn: isSignedIn,
+    }),
+    [pending, isLoaded, isSignedIn]
   );
   return <AccountGateContext.Provider value={gate}>{children}</AccountGateContext.Provider>;
 }
@@ -70,7 +116,7 @@ export function AuthProvider({
 }) {
   if (!publishableKey) return <>{children}</>;
   return (
-    <ClerkProvider publishableKey={publishableKey} routerPush={goTo} routerReplace={goTo}>
+    <ClerkProvider publishableKey={publishableKey} appearance={APPEARANCE} routerPush={goTo} routerReplace={goTo}>
       <AuthEnabled.Provider value={true}>
         <ClerkGate>{children}</ClerkGate>
       </AuthEnabled.Provider>
@@ -96,6 +142,30 @@ export async function authedFetch(url: string, init: RequestInit = {}): Promise<
     headers.set('Authorization', `Bearer ${token}`);
   }
   return fetch(url, { ...init, headers });
+}
+
+/**
+ * Signing out, for a visible "Log out" button. `signedIn` is false when nobody is, and when the
+ * deployment has no sign-in. `useOnSignOut` then returns people to the landing page.
+ */
+export function useLogOut() {
+  const { signedIn } = useAccountGate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const logOut = async () => {
+    if (busy || !clerk) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await clerk.signOut();
+    } catch {
+      setError('Could not log out. Check your connection and try again.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  return { signedIn: Boolean(signedIn), busy, error, logOut };
 }
 
 function ClerkAccountButton({ className }: { className: string }) {

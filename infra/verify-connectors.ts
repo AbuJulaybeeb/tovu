@@ -20,7 +20,7 @@ const call = async <T>(path: string, body?: unknown) =>
 const TERMINAL = ['COMPLETED', 'EXECUTION_FAILED', 'CLEANUP_FAILED', 'INSUFFICIENT_INFORMATION', 'NEEDS_REVIEW'];
 async function investigate(body: object): Promise<Investigation> {
   const { id } = await call<Investigation>('/api/investigations', body);
-  for (const deadline = Date.now() + 60_000; Date.now() < deadline; await new Promise((r) => setTimeout(r, 500))) {
+  for (const deadline = Date.now() + 120_000; Date.now() < deadline; await new Promise((r) => setTimeout(r, 500))) {
     const inv = await call<Investigation>(`/api/investigations/${id}`);
     if (TERMINAL.includes(inv.status)) return inv;
   }
@@ -44,10 +44,10 @@ check('Box: report uploaded', record?.mode === 'box-api' && Boolean(record.fileI
 await new Promise((r) => setTimeout(r, 10_000));
 const [again, ai] = await Promise.all([
   investigate(ms),
-  investigate({ issueUrl: 'https://github.com/npm/node-semver/issues/564' }),
+  investigate({ issueUrl: 'https://github.com/ljharb/qs/issues/669' }),
 ]);
 check('Pinecone: earlier run found as a duplicate', Boolean(again.potentialDuplicates?.some((d) => d.source === 'pinecone')), JSON.stringify(again.potentialDuplicates?.map((d) => [d.investigationId, d.source, d.similarity])));
-check('AI: issue analysed by the model', ai.analysisMode === 'llm', `analysisMode ${ai.analysisMode}, ${ai.status}`);
+check('AI: read the issue and wrote a test that reproduces it', ai.analysisMode === 'llm' && ai.verdict === 'REPRODUCED', `analysisMode ${ai.analysisMode}, ${ai.status}, ${ai.verdict}`);
 
 console.log(failures.length ? `\n${failures.length} check(s) failed` : '\nAll checks passed');
 process.exit(failures.length ? 1 : 0);

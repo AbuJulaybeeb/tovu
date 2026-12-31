@@ -13,7 +13,7 @@ import {
   saveInvestigation,
 } from './db.js';
 import { fetchGitHubIssue, parseGitHubIssueUrl } from '../connectors/github.js';
-import { prepareNpmPackagesForRunner } from '../connectors/npm.js';
+import { latestReleaseAt, prepareNpmPackagesForRunner } from '../connectors/npm.js';
 import { findPotentialDuplicates, indexInvestigationInPinecone } from '../connectors/pinecone.js';
 import { analyzeGitHubIssue } from './analyzer.js';
 import { inspectContentForSecurity } from './security.js';
@@ -164,6 +164,12 @@ async function runPreExecutionPipeline(
     inv.actualBehavior = analysis.actualBehavior;
     inv.generatedTest = analysis.generatedTest;
 
+    if (analysis.aiError) {
+      emitEvent(id, 'ANALYSING', 'warn', 'The AI did not answer, so only code already in the issue can be tested.');
+    } else if (analysis.analysisMode === 'llm') {
+      emitEvent(id, 'ANALYSING', 'success', analysis.sufficientInformation ? 'AI read the issue and wrote a minimal test.' : 'AI read the issue and found nothing that can be tested in plain Node.js.');
+    }
+
     // 2. INSPECTING — Scan issue body + generated test for prompt injection / hostile payloads
     inv.status = 'INSPECTING';
     updateAndBroadcast(inv);
@@ -213,6 +219,14 @@ async function runPreExecutionPipeline(
       updateAndBroadcast(inv);
       emitEvent(id, 'INSUFFICIENT_INFORMATION', 'warn', inv.verdictReason);
       return;
+    }
+
+    if (!inv.reportedVersion && ghIssue.createdAt) {
+      inv.reportedVersion = await latestReleaseAt(analysis.packageName, ghIssue.createdAt).catch(() => null);
+      if (inv.reportedVersion) {
+        updateAndBroadcast(inv);
+        emitEvent(id, 'ANALYSING', 'info', `The issue names no version, so TOVU tests ${inv.reportedVersion}, the newest release on the day it was opened.`);
+      }
     }
 
     // Proceed straight into isolated Runner execution
@@ -293,6 +307,23 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
     );
 
     const prepared = await prepareNpmPackagesForRunner(inv.packageName, inv.reportedVersion);
+    const asked = inv.reportedVersion?.replace(/^[v^~=\s]+/, '').trim();
+    if (asked && !`${prepared.resolvedReportedVersion}.`.startsWith(`${asked}.`)) {
+      emitEvent(
+        id,
+        'PREPARING',
+        'warn',
+        `${inv.packageName}@${asked} is not published on npm. Testing ${prepared.resolvedReportedVersion} instead.`
+      );
+    }
+    if (prepared.dependencyCount > 0) {
+      emitEvent(
+        id,
+        'PREPARING',
+        'info',
+        `Packed ${prepared.dependencyCount} ${prepared.dependencyCount === 1 ? 'dependency' : 'dependencies'} of ${inv.packageName}@${prepared.resolvedReportedVersion} for offline use.`
+      );
+    }
     inv.reportedVersion = prepared.resolvedReportedVersion;
     inv.latestVersion = prepared.resolvedLatestVersion;
     updateAndBroadcast(inv);

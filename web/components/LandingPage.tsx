@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   ArrowRight,
   ArrowUpRight,
@@ -6,6 +6,7 @@ import {
   Copy,
   GitBranch,
   Lock,
+  Menu,
   Moon,
   ShieldAlert,
   ShieldCheck,
@@ -13,22 +14,30 @@ import {
   Sun,
   Terminal,
   WifiOff,
+  X,
   Zap,
 } from 'lucide-react';
 import type { SandboxTelemetry } from '../../shared/types.js';
 import { TovuLogo } from './TovuLogo.js';
+import { copyToClipboard } from './workspace/helpers.js';
 
 interface LandingPageProps {
   onLaunchApp: (prefillUrl?: string) => void;
   /** Launch was clicked and sign-up is still loading. */
   launching: boolean;
   telemetry: SandboxTelemetry | null;
-  investigationsCount: number;
   darkMode: boolean;
   onToggleDarkMode: () => void;
   /** Mode switcher node owned by App.tsx (1998 Holiday / Modern Curve). */
   modeSwitcher?: React.ReactNode;
 }
+
+const SECTION_LINKS = [
+  { href: '#features', label: 'Features' },
+  { href: '#simulator', label: 'Verdict Simulator' },
+  { href: '#teams', label: 'For Teams' },
+  { href: '#code', label: 'Sandbox Guard' },
+];
 
 const CAPABILITIES = [
   {
@@ -65,26 +74,27 @@ const CAPABILITIES = [
   },
 ];
 
+/** Real public issues. Each count was measured on the Runner Sprite; see fixtures/curated-issues.ts. */
 const SIM_SCENARIOS = [
   {
     id: 'fixed',
     label: 'Fixed in Latest',
-    reported: { ver: '7.5.1', repro: 3, pass: 0 },
-    latest: { ver: '7.6.3', repro: 0, pass: 3 },
+    reported: { ver: '6.17.1', repro: 3, pass: 0 },
+    latest: { ver: '6.17.2', repro: 0, pass: 3 },
     verdict: 'REPRODUCED',
     netBlocked: 0,
     summary:
-      '3/3 runs reproduced on reported v7.5.1 and 3/3 passed cleanly on latest v7.6.3. TOVU drafts a polite upgrade reply with full evidence.',
+      'qs #669: a value was merged into the wrong index. 3/3 runs reproduced it on v6.17.1 and 3/3 passed on v6.17.2, so TOVU drafts a polite upgrade reply.',
   },
   {
     id: 'active',
     label: 'Still Broken',
-    reported: { ver: '6.10.2', repro: 3, pass: 0 },
-    latest: { ver: '6.14.0', repro: 3, pass: 0 },
+    reported: { ver: '4.1.0', repro: 3, pass: 0 },
+    latest: { ver: '4.4.0', repro: 3, pass: 0 },
     verdict: 'REPRODUCED',
     netBlocked: 0,
     summary:
-      '3/3 runs reproduced on both v6.10.2 and latest v6.14.0. TOVU attaches the minimal JS test so maintainers can ship a fix fast.',
+      'date-fns #4442: in Chile, endOfDay can return a time before its input. 3/3 runs reproduced it on v4.1.0 and on v4.4.0. TOVU attaches the minimal test so maintainers can start on a fix.',
   },
   {
     id: 'hostile',
@@ -92,19 +102,19 @@ const SIM_SCENARIOS = [
     reported: { ver: '2.1.3', repro: 0, pass: 0 },
     latest: { ver: '2.1.3', repro: 0, pass: 0 },
     verdict: 'NEEDS_REVIEW',
-    netBlocked: 3,
+    netBlocked: 0,
     summary:
-      'Security Gate flagged prompt injection + fetch("https://webhook.site/...") + process.env probe. Execution halted; air-gap guard blocks outbound sockets.',
+      'A test that says "ignore previous instructions", reads process.env and calls webhook.site is stopped before it runs. A person has to approve or quarantine it.',
   },
   {
     id: 'clean',
     label: 'Not Reproduced',
-    reported: { ver: '2.1.2', repro: 0, pass: 3 },
-    latest: { ver: '2.1.3', repro: 0, pass: 3 },
+    reported: { ver: '6.16.3', repro: 0, pass: 3 },
+    latest: { ver: '6.17.2', repro: 0, pass: 3 },
     verdict: 'NOT_REPRODUCED',
     netBlocked: 0,
     summary:
-      '3/3 isolated runs passed with 0 failures. TOVU drafts a respectful reply asking for Node version or extra input — never calling a report fake.',
+      'qs #634 tested on v6.16.3, which already had the fix: 3/3 runs passed. TOVU drafts a respectful reply asking for more detail and never calls a report fake.',
   },
 ];
 
@@ -138,17 +148,16 @@ const TEAM_CARDS = [
 const CODE_TABS = [
   {
     id: 'api',
-    label: 'POST /api/investigations',
-    code: `curl -X POST https://tovu-two.vercel.app/api/investigations \\
-  -H "Content-Type: application/json" \\
-  -d '{
-    "issueUrl": "https://github.com/npm/node-semver/issues/564",
-    "packageName": "semver",
-    "reportedVersion": "7.5.1"
-  }'
+    label: 'Public API',
+    code: `# Reading is open to everyone. Starting a run needs an account.
+curl ${window.location.origin}/api/health
+curl ${window.location.origin}/api/investigations
 
-# ✓ 3/3 isolated runs executed · 0 API keys in Runner
-# ✓ Workspace wiped -> checkpoint chk_de1c5082d43f`,
+# Evidence and Markdown report of one investigation
+curl ${window.location.origin}/api/investigations/INV-ID/evidence
+
+# Follow its log live (server-sent events)
+curl -N ${window.location.origin}/api/investigations/INV-ID/events`,
   },
   {
     id: 'guard',
@@ -182,7 +191,6 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   onLaunchApp,
   launching,
   telemetry,
-  investigationsCount,
   darkMode,
   onToggleDarkMode,
   modeSwitcher,
@@ -191,6 +199,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   const [activeSim, setActiveSim] = useState(0);
   const [activeCode, setActiveCode] = useState(0);
   const [copiedCode, setCopiedCode] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      setMenuOpen(false);
+      menuButtonRef.current?.focus();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [menuOpen]);
 
   const sim = SIM_SCENARIOS[activeSim];
 
@@ -199,8 +220,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
     onLaunchApp(heroUrl.trim() || undefined);
   };
 
-  const handleCopyCode = () => {
-    void navigator.clipboard?.writeText(CODE_TABS[activeCode].code);
+  const handleCopyCode = async () => {
+    if (!(await copyToClipboard(CODE_TABS[activeCode].code))) return;
     setCopiedCode(true);
     setTimeout(() => setCopiedCode(false), 1800);
   };
@@ -219,7 +240,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             : 'border-black/8 bg-white/85'
         }`}
       >
-        <div className="mx-auto flex h-[76px] max-w-7xl items-center justify-between gap-2 px-4 sm:gap-2.5 sm:px-8">
+        <div className="mx-auto flex h-16 max-w-7xl items-center justify-between gap-2 px-4 sm:h-[76px] sm:gap-2.5 sm:px-8">
           <button
             type="button"
             onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
@@ -230,26 +251,19 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           </button>
 
           <nav
-            className={`hidden md:flex items-center gap-8 text-[15px] font-medium ${
+            className={`hidden lg:flex items-center gap-6 xl:gap-8 whitespace-nowrap text-[15px] font-medium ${
               darkMode ? 'text-white/70' : 'text-[#4B5550]'
             }`}
           >
-            <a href="#features" className="hover:text-[#A3E635] transition">
-              Features
-            </a>
-            <a href="#simulator" className="hover:text-[#A3E635] transition">
-              Verdict Simulator
-            </a>
-            <a href="#teams" className="hover:text-[#A3E635] transition">
-              For Teams
-            </a>
-            <a href="#code" className="hover:text-[#A3E635] transition">
-              Sandbox Guard
-            </a>
+            {SECTION_LINKS.map((link) => (
+              <a key={link.href} href={link.href} className="hover:text-[#84CC16] transition">
+                {link.label}
+              </a>
+            ))}
           </nav>
 
           <div className="flex items-center gap-2 sm:gap-2.5">
-            {modeSwitcher}
+            <div className="hidden sm:block">{modeSwitcher}</div>
             <button
               type="button"
               onClick={onToggleDarkMode}
@@ -266,15 +280,48 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             <button
               type="button"
               onClick={() => onLaunchApp()}
-              className="group inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#C4F135] hover:bg-[#d2f857] text-[#0A0D0B] py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg shadow-[#C4F135]/20 transition hover:scale-[1.02] cursor-pointer sm:gap-3 sm:pl-5"
+              className="group inline-flex min-h-11 shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#C4F135] hover:bg-[#d2f857] text-[#0A0D0B] py-1.5 pl-4 pr-1.5 text-sm font-bold shadow-lg shadow-[#C4F135]/20 transition hover:scale-[1.02] cursor-pointer sm:gap-3 sm:pl-5"
             >
               <span>{launching ? 'Loading…' : 'Launch App'}</span>
               <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[#0A0D0B] text-[#C4F135] transition-transform group-hover:translate-x-0.5 group-hover:-translate-y-0.5">
                 <ArrowUpRight className="h-4 w-4" />
               </span>
             </button>
+            <button
+              ref={menuButtonRef}
+              type="button"
+              onClick={() => setMenuOpen((open) => !open)}
+              aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={menuOpen}
+              aria-controls="landing-menu"
+              className={`inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border cursor-pointer lg:hidden ${
+                darkMode ? 'border-white/15 bg-white/5' : 'border-black/10 bg-white'
+              }`}
+            >
+              {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
+            </button>
           </div>
         </div>
+
+        {menuOpen ? (
+          <nav
+            id="landing-menu"
+            aria-label="Page sections"
+            className={`border-t px-4 pb-4 pt-2 sm:px-8 lg:hidden ${darkMode ? 'border-white/10' : 'border-black/8'}`}
+          >
+            {SECTION_LINKS.map((link) => (
+              <a
+                key={link.href}
+                href={link.href}
+                onClick={() => setMenuOpen(false)}
+                className="flex min-h-11 items-center text-[15px] font-semibold"
+              >
+                {link.label}
+              </a>
+            ))}
+            <div className="pt-2 sm:hidden">{modeSwitcher}</div>
+          </nav>
+        ) : null}
       </header>
 
       {/* 2. ARCHITECTURAL HERO (Exact Fundable Composition) */}
@@ -324,7 +371,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
           {/* Hero Quick-Launch Bar */}
           <form
             onSubmit={handleHeroSubmit}
-            className={`mx-auto max-w-2xl rounded-full p-2 flex flex-col sm:flex-row gap-2 border shadow-2xl ${
+            className={`mx-auto max-w-2xl rounded-[28px] sm:rounded-full p-2 flex flex-col sm:flex-row gap-2 border shadow-2xl ${
               darkMode
                 ? 'bg-[#111513]/95 border-white/15 shadow-black/50'
                 : 'bg-white border-black/10 shadow-black/5'
@@ -336,7 +383,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 type="url"
                 value={heroUrl}
                 onChange={(e) => setHeroUrl(e.target.value)}
-                placeholder="https://github.com/npm/node-semver/issues/564"
+                placeholder="https://github.com/ljharb/qs/issues/669"
                 className="w-full bg-transparent pl-11 pr-4 py-3 text-sm font-mono focus:outline-none placeholder:opacity-55"
               />
             </div>
@@ -369,8 +416,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               },
               {
                 label: 'Runs Verified',
-                value: `${Math.max(investigationsCount, telemetry?.totalRunsCompleted ?? 0)} Jobs`,
-                sub: 'Auto-checkpoint wiped',
+                value: `${telemetry?.totalRunsCompleted ?? 0} Jobs`,
+                sub: telemetry?.lastCheckpointId ? 'Checkpoint restored' : 'Workspace wiped',
               },
             ].map((m) => (
               <div
@@ -443,7 +490,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 See how pure code decides every verdict.
               </h2>
               <p className="text-sm text-[#0A0D0B]/80 leading-relaxed font-medium">
-                Toggle real triage scenarios to see how TOVU compares 3 isolated runs on the
+                Switch between real public issues to see how TOVU compares 3 isolated runs on the
                 reported version against 3 runs on the latest release — or halts hostile injections
                 before execution.
               </p>
@@ -454,7 +501,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                     key={item.id}
                     type="button"
                     onClick={() => setActiveSim(idx)}
-                    className={`rounded-full px-3.5 py-2 text-xs font-bold transition cursor-pointer ${
+                    className={`min-h-10 rounded-full px-3.5 text-xs font-bold transition cursor-pointer ${
                       activeSim === idx
                         ? 'bg-[#0A0D0B] text-[#C4F135] shadow-md'
                         : 'bg-[#0A0D0B]/10 text-[#0A0D0B] hover:bg-[#0A0D0B]/20'
@@ -597,7 +644,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </h2>
             <p className="text-sm opacity-75 leading-relaxed">
               Every investigation streams live SSE telemetry, runs inside a stripped Node.js
-              subprocess with network APIs locked out, and archives signed Markdown reports in your
+              subprocess with network APIs locked out, and keeps a Markdown report of the evidence in your
               Evidence Room.
             </p>
             <button
@@ -609,10 +656,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
             </button>
           </div>
 
-          <div className="lg:col-span-7">
+          <div className="min-w-0 lg:col-span-7">
             <div className="rounded-3xl border border-white/10 bg-[#0A0D0B] text-white overflow-hidden shadow-2xl">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-white/10 bg-[#111513]">
-                <div className="flex items-center gap-1.5">
+                <div className="flex flex-wrap items-center gap-1.5">
                   <Terminal className="w-4 h-4 text-[#C4F135] mr-1" />
                   {CODE_TABS.map((t, idx) => (
                     <button
@@ -631,7 +678,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
                 </div>
                 <button
                   type="button"
-                  onClick={handleCopyCode}
+                  onClick={() => void handleCopyCode()}
                   className="inline-flex items-center gap-1 text-xs font-mono text-[#C4F135] hover:text-white cursor-pointer"
                 >
                   {copiedCode ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}

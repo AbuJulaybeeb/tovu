@@ -112,7 +112,8 @@ stateDiagram-v2
 | **Runner Access** | Service grant `coordinator-to-runner` | Only `tovu-coordinator` may call the Runner's `http` service, and it must also send `RUNNER_SHARED_SECRET`. |
 | **State Hygiene** | Checkpoint restore after every job (typically 3–8s) | The Runner restores `RUNNER_CHECKPOINT_ID` through its Sprite control socket, so no Fly token is stored anywhere. The Coordinator reports `CONFIRMED` only when a new Runner process answers from that checkpoint with the job's on-disk marker gone. Jobs run one at a time, because a restore restarts the Sprite. A checkpoint includes the service definition, so the Runner is registered before it is snapshotted. |
 | **Resource Limits** | Hard execution budgets | Per-run timeout (`RUNNER_TIMEOUT_MS`), stripped env (`envKeysCount = 0`), and bounded `stdout`/`stderr` byte cap (`RUNNER_MAX_OUTPUT_BYTES`). |
-| **Live Web Hosting** | Fly Machines (`tovu-coordinator-api`) + Coordinator Sprite | Built Vite SPA (`dist/web`) served directly alongside `/api/*` by Express 5 on port `8080`, auto-deployed via `.github/workflows/fly-deploy.yml`. |
+| **Surviving Restarts** | systemd unit on each Sprite's disk (`infra/boot-service.sh`) | A Sprite that goes cold keeps only its files, so the server starts from disk on every boot. |
+| **Web Hosting** | Coordinator Sprite; Fly Machine (`tovu-coordinator-api`) for the interface preview | Built Vite SPA (`dist/web`) served directly alongside `/api/*` by Express 5 on port `8080`, auto-deployed via `.github/workflows/fly-deploy.yml`. |
 
 ---
 
