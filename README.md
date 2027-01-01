@@ -31,7 +31,7 @@
 
 **TOVU** is a security-first AI bug investigation agent built for open-source maintainers during **Fly.io Hack-mas 2026** (December 26, 2026 – January 1, 2027).
 
-Maintainers paste a GitHub issue URL. TOVU parses the report, screens it for prompt injection and unsafe instructions, downloads the target npm tarballs on the Coordinator, generates a minimal JavaScript reproduction test, executes it inside an **air-gapped, credential-free Fly.io Runner Sprite** across both the reported and latest package versions (3 clean runs each), and delivers a **deterministic verdict backed by real execution evidence** — accessible through both a **Modern Workspace** and a nostalgic **1998 Holiday Desktop OS** mode.
+Maintainers paste the link of a GitHub issue or pull request. For a pull request, TOVU runs one test on the code before the change and on the code with it. TOVU parses the report, screens it for prompt injection and unsafe instructions, downloads the target npm tarballs on the Coordinator, generates a minimal JavaScript reproduction test, executes it inside an **air-gapped, credential-free Fly.io Runner Sprite** across both the reported and latest package versions (3 clean runs each), and delivers a **deterministic verdict backed by real execution evidence** — accessible through both a **Modern Workspace** and a nostalgic **1998 Holiday Desktop OS** mode.
 
 > **TOVU is not another AI code reviewer.** It investigates, executes in isolation, verifies deterministically, cleans up its sandbox, and hands the maintainer actionable evidence.
 
@@ -54,7 +54,7 @@ TOVU combines two tightly integrated engines into one controlled split-trust inv
 
 | Stage | What Happens | Security Guarantee |
 | :--- | :--- | :--- |
-| **1. Submit Issue** | Maintainer pastes a GitHub issue URL (`POST /api/investigations`). | Read-only GitHub ingestion; TOVU **never** auto-comments or closes issues. |
+| **1. Submit Issue** | Maintainer pastes the link of a GitHub issue or pull request, open or closed (`POST /api/investigations`). | Read-only GitHub ingestion; TOVU **never** auto-comments or closes issues. |
 | **2. Security Inspection** | `coordinator/security.ts` scans issue text, comments, and generated scripts with 6 threat rules (prompt injection, credential probes, shell, network, obfuscation, file system). | All issue content is treated as untrusted data; suspicious reports halt in `NEEDS_REVIEW` for explicit human `approve` or `quarantine`. |
 | **3. Tarball Prep & Test Gen** | `coordinator/analyzer.ts` generates a minimal JS test and `connectors/npm.ts` downloads npm tarballs on the Coordinator. | AI has zero direct execution authority; downloading packages on the Coordinator lets the Runner stay **100% offline**. |
 | **4. Isolated Execution** | Approved test runs inside `tovu-runner-base` (3 clean runs on `reportedVersion` + 3 clean runs on `latestVersion`). | Runner has **zero third-party credentials**, **zero Sprites Connectors**, host-enforced egress lockdown + `net-guard.cjs`, and strict timeout/output caps. |
@@ -163,7 +163,7 @@ npm run build           # Production Vite bundle (dist/web)
 
 ### 3. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
 
-- **Live demo (Coordinator Sprite):** https://tovu-coordinator-caix7.sprites.app/ runs the full system, with the four connectors and the isolated Runner Sprite. Sign in with GitHub or Google to start an investigation. Investigations are public, so do not paste anything private.
+- **Live demo (Coordinator Sprite):** https://tovu-coordinator-caix7.sprites.app/ runs the full system, with the four connectors and the isolated Runner Sprite. Sign in with GitHub or Google to start an investigation. You see only your own investigations.
 - **Preview copy (Fly Machine):** https://tovu-coordinator-api.fly.dev/ is built from `main` for looking at the interface. It is not a Sprite: it has no Sprites Connectors, runs tests in a child process on the same machine, and forgets its history when it sleeps. Everything described above happens on the two Sprites below.
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
 - **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`; `v1` is the empty baseline, `infra/deploy-runner.sh` snapshots the current one)

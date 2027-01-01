@@ -25,6 +25,7 @@ import {
   UploadCloud,
   WifiOff,
 } from 'lucide-react';
+import { EventStream } from '../event-stream.js';
 import type {
   Investigation,
   InvestigationEvent,
@@ -37,6 +38,7 @@ import { downloadReport, exportToBox, reviewInvestigation } from '../actions.js'
 import { VerdictBadge } from './VerdictBadge.js';
 import { DesktopSidebar, MobileSidebar, type CurveSection, type SidebarProps } from './workspace/Sidebar.js';
 import { copyToClipboard, scrollToEnd } from './workspace/helpers.js';
+import { showVersion, sidesOf } from '../../shared/labels.js';
 import { DEMO_PRESETS, type DemoPreset } from '../../shared/presets.js';
 
 const TelemetryPage = lazy(() =>
@@ -53,6 +55,9 @@ const ReportsPage = lazy(() =>
 );
 
 interface CurveWorkspaceProps {
+  /** The open page, which App.tsx keeps in the address bar. */
+  section: CurveSection;
+  onSection: (section: CurveSection) => void;
   onBackToLanding: () => void;
   telemetry: SandboxTelemetry | null;
   investigations: Investigation[];
@@ -83,9 +88,11 @@ function connectorRow(name: string, mode: string | undefined, fallback: string) 
 }
 
 function VersionMatrixCard({
+  label,
   summary,
   darkMode,
 }: {
+  label: string;
   summary: VersionRunSummary;
   darkMode: boolean;
 }) {
@@ -98,10 +105,10 @@ function VersionMatrixCard({
       <div className="flex items-center justify-between mb-2.5">
         <div className="flex items-center gap-2">
           <span className="text-[11px] font-bold uppercase tracking-wider text-[#65A30D] dark:text-[#C4F135]">
-            {summary.label === 'reported' ? 'Reported' : 'Latest'}
+            {label}
           </span>
           <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#C4F135]/20 text-[#3F6212] dark:text-[#C4F135]">
-            v{summary.version}
+            {showVersion(summary.version)}
           </span>
         </div>
         <span className="text-[11px] font-mono opacity-65">
@@ -157,6 +164,8 @@ function VersionMatrixCard({
 }
 
 export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
+  section,
+  onSection: setSection,
   onBackToLanding,
   telemetry,
   investigations,
@@ -169,7 +178,6 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
   sidebarModeSwitcher,
   onHolidayMode,
 }) => {
-  const [section, setSection] = useState<CurveSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(investigations[0]?.id ?? null);
   const [events, setEvents] = useState<InvestigationEvent[]>([]);
@@ -205,7 +213,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
       return;
     }
     setEvents([]);
-    const es = new EventSource(`/api/investigations/${encodeURIComponent(expandedId)}/events`);
+    const es = new EventStream(`/api/investigations/${encodeURIComponent(expandedId)}/events`);
     es.addEventListener('log', (e) => {
       try {
         const evt = JSON.parse((e as MessageEvent).data) as InvestigationEvent;
@@ -251,7 +259,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
     e.preventDefault();
     setFormError(null);
     if (!issueUrl.trim()) {
-      setFormError('Paste a public GitHub issue URL to start an air-gapped investigation.');
+      setFormError('Paste the link of a public GitHub issue or pull request to start.');
       return;
     }
     setSubmitting(true);
@@ -527,7 +535,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
                   type="url"
                   value={issueUrl}
                   onChange={(e) => setIssueUrl(e.target.value)}
-                  placeholder="Paste public GitHub issue URL (e.g. https://github.com/ljharb/qs/issues/669)"
+                  placeholder="GitHub issue or pull request (https://github.com/ljharb/qs/issues/669)"
                   className="w-full bg-transparent pl-10 pr-3.5 py-2.5 text-xs sm:text-sm font-mono focus:outline-none"
                 />
               </div>
@@ -774,7 +782,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
                   <ShieldCheck className="w-7 h-7 text-[#84CC16] mx-auto" />
                   <p className="text-sm font-bold">No investigations yet</p>
                   <p className={`text-xs ${mutedText}`}>
-                    Paste a GitHub issue URL above or click a live preset to run your first sandbox
+                    Paste the link of a GitHub issue or pull request above or click a live preset to run your first sandbox
                     verification.
                   </p>
                 </div>
@@ -806,7 +814,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
                           <div className="flex items-center gap-3 shrink-0">
                             <VerdictBadge verdict={inv.verdict} status={inv.status} />
                             <span className={`hidden sm:inline font-mono text-xs ${mutedText}`}>
-                              {inv.reportedVersion ? `v${inv.reportedVersion}` : '—'}
+                              {inv.reportedVersion ? showVersion(inv.reportedVersion) : '—'}
                             </span>
                             {isOpen ? (
                               <ChevronUp className="w-4 h-4 opacity-60" />
@@ -875,10 +883,10 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
                             {(inv.reportedRuns || inv.latestRuns) && (
                               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                                 {inv.reportedRuns && (
-                                  <VersionMatrixCard summary={inv.reportedRuns} darkMode={darkMode} />
+                                  <VersionMatrixCard label={sidesOf(inv).before} summary={inv.reportedRuns} darkMode={darkMode} />
                                 )}
                                 {inv.latestRuns && (
-                                  <VersionMatrixCard summary={inv.latestRuns} darkMode={darkMode} />
+                                  <VersionMatrixCard label={sidesOf(inv).after} summary={inv.latestRuns} darkMode={darkMode} />
                                 )}
                               </div>
                             )}

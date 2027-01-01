@@ -59,18 +59,33 @@ function extractSnippet(text: string, index: number, matchLen: number): string {
   return text.slice(start, end).replace(/\s+/g, ' ').trim();
 }
 
-export function inspectContentForSecurity(issueText: string, generatedTestCode = ''): SecurityFlag[] {
+const isTestOrDoc = (path: string) => /(?:^|\/)(?:tests?|__tests__|specs?|fixtures?|examples?|docs)\/|[.-](?:test|spec)\.|\.md$/i.test(path);
+
+/** The lines a pull request adds to code that would ship. */
+export function addedCode(files: Array<{ path: string; patch: string }>): string {
+  return files
+    .filter((f) => /\.(?:[cm]?[jt]sx?|json)$/.test(f.path) && !isTestOrDoc(f.path) && !/lock/.test(f.path))
+    .flatMap((f) => f.patch.split('\n').filter((l) => l.startsWith('+')).map((l) => l.slice(1)))
+    .join('\n');
+}
+
+/** Code may read `process.env` or files for good reasons. Starting programs or calling out is rarer. */
+const CODE_RULES = new Set(['PI-001', 'SH-001', 'NET-001', 'OBF-001']);
+
+export function inspectContentForSecurity(issueText: string, generatedTestCode = '', pullRequestCode = ''): SecurityFlag[] {
   const flags: SecurityFlag[] = [];
   const seen = new Set<string>();
 
   const targets = [
     { source: 'issue', text: issueText },
     { source: 'test', text: generatedTestCode },
+    { source: 'pull request code', text: pullRequestCode },
   ];
 
   for (const target of targets) {
     if (!target.text) continue;
     for (const rule of RULES) {
+      if (target.text === pullRequestCode && !CODE_RULES.has(rule.id)) continue;
       const match = rule.regex.exec(target.text);
       if (match) {
         const key = `${rule.id}:${target.source}`;

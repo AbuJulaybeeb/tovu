@@ -7,13 +7,14 @@
 import type { BoxExportRecord, Investigation, SandboxTelemetry } from '../shared/types.js';
 
 const base = process.env.COORDINATOR_URL!;
+const auth = { authorization: `Bearer ${process.env.TOVU_OPERATOR_TOKEN}` };
 const failures: string[] = [];
 const check = (name: string, ok: boolean, detail: unknown = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  (${detail})`}`);
   if (!ok) failures.push(name);
 };
 const call = async <T>(path: string, body?: unknown) =>
-  (await (await fetch(base + path, body === undefined ? {} : {
+  (await (await fetch(base + path, body === undefined ? { headers: auth } : {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.TOVU_OPERATOR_TOKEN}` }, body: JSON.stringify(body),
   })).json()) as T;
 

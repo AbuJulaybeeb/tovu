@@ -42,7 +42,8 @@ describe('GitHub Issue URL Parser', () => {
   });
 
   it('rejects non-issue URLs', () => {
-    expect(() => parseGitHubIssueUrl('https://github.com/npm/node-semver/pull/564')).toThrow();
+    expect(parseGitHubIssueUrl('https://github.com/npm/node-semver/pull/990/files').canonicalUrl).toBe('https://github.com/npm/node-semver/pull/990');
+    expect(() => parseGitHubIssueUrl('https://github.com/npm/node-semver/discussions/5')).toThrow();
     expect(() => parseGitHubIssueUrl('https://example.com/issues/1')).toThrow();
   });
 });

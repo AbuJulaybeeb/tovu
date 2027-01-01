@@ -1,5 +1,5 @@
 import type { Investigation } from '../shared/types.js';
-import { authedFetch } from './auth.js';
+import { authedFetch, readFetch } from './auth.js';
 
 /** Investigation actions shared by both interface modes. Each rejects with a message to show. */
 
@@ -26,7 +26,7 @@ export async function exportToBox(id: string): Promise<Investigation> {
 }
 
 export async function downloadReport(id: string): Promise<void> {
-  const res = await fetch(pathFor(id, 'evidence'));
+  const res = await readFetch(pathFor(id, 'evidence'));
   const { markdownReport } = await readJson<{ markdownReport: string }>(res, 'Could not download the report');
   const url = URL.createObjectURL(new Blob([markdownReport], { type: 'text/markdown' }));
   const link = document.createElement('a');

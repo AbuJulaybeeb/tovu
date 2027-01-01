@@ -11,6 +11,7 @@ import {
   UploadCloud,
 } from 'lucide-react';
 import type { Investigation } from '../../../shared/types.js';
+import { readFetch } from '../../auth.js';
 import { exportToBox } from '../../actions.js';
 import { VerdictBadge } from '../VerdictBadge.js';
 import { copyToClipboard, isSafeHttpUrl } from './helpers.js';
@@ -94,7 +95,7 @@ export const ReportsPage: React.FC<ReportsPageProps> = ({
     const controller = new AbortController();
     setLoadingReport(true);
     setReportError(null);
-    fetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`, {
+    readFetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`, {
       signal: controller.signal,
     })
       .then(async (res) => {

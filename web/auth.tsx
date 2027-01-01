@@ -46,6 +46,8 @@ interface AccountGate {
   waiting: boolean;
   /** Undefined while Clerk is loading or switching sessions, and when there is no sign-in. */
   signedIn?: boolean;
+  /** Changes when a different person is signed in. */
+  userId?: string | null;
 }
 
 const AccountGateContext = createContext<AccountGate>({ requireAccount: (then) => then(), waiting: false });
@@ -68,7 +70,7 @@ const CLERK_TIMEOUT_MS = 20_000;
 
 function ClerkGate({ children }: { children: React.ReactNode }) {
   const client = useClerk();
-  const { isLoaded, isSignedIn } = useAuth();
+  const { isLoaded, isSignedIn, userId } = useAuth();
   const [pending, setPending] = useState<(() => void) | null>(null);
 
   useEffect(() => {
@@ -95,8 +97,9 @@ function ClerkGate({ children }: { children: React.ReactNode }) {
       requireAccount: (then) => setPending(() => then),
       waiting: Boolean(pending) && !isLoaded,
       signedIn: isSignedIn,
+      userId,
     }),
-    [pending, isLoaded, isSignedIn]
+    [pending, isLoaded, isSignedIn, userId]
   );
   return <AccountGateContext.Provider value={gate}>{children}</AccountGateContext.Provider>;
 }
@@ -124,24 +127,50 @@ export function AuthProvider({
   );
 }
 
+const failure = (error: string, status: number) => Response.json({ error }, { status });
+
+/** The current session token, or null when nobody is signed in. Rejects when Clerk does not answer. */
+async function sessionToken(skipCache = false): Promise<string | null> {
+  return (await clerk?.session?.getToken({ skipCache })) ?? null;
+}
+
+async function fetchAs(token: string, url: string, init: RequestInit): Promise<Response> {
+  const send = (t: string) => {
+    const headers = new Headers(init.headers);
+    headers.set('Authorization', `Bearer ${t}`);
+    return fetch(url, { ...init, headers });
+  };
+  const res = await send(token);
+  if (res.status !== 401) return res;
+  // A token lasts a minute, and a laptop that slept can still hold an old one. Nothing ran yet.
+  const fresh = await sessionToken(true).catch(() => null);
+  return fresh && fresh !== token ? send(fresh) : res;
+}
+
+/** `fetch` for reading the signed-in person's own data. Never opens a dialog. */
+export async function readFetch(url: string, init: RequestInit = {}): Promise<Response> {
+  const token = await sessionToken();
+  return token ? fetchAs(token, url, init) : fetch(url, init);
+}
+
 /**
  * `fetch` for actions that need an account. When nobody is signed in it opens the sign-in dialog
  * and answers with the same 401 the Coordinator would, so callers show one kind of error.
  */
 export async function authedFetch(url: string, init: RequestInit = {}): Promise<Response> {
-  const headers = new Headers(init.headers);
-  if (clerk) {
-    const token = await clerk.session?.getToken();
-    if (!token) {
-      if (clerk.loaded) clerk.openSignIn(SIGN_IN);
-      return Response.json(
-        { error: clerk.loaded ? 'Sign in with Google or GitHub, then try again.' : 'Sign-in is still loading. Try again in a moment.' },
-        { status: 401 }
-      );
-    }
-    headers.set('Authorization', `Bearer ${token}`);
+  if (!clerk) return fetch(url, init);
+  if (!clerk.loaded) return failure('Sign-in is still loading. Try again in a moment.', 401);
+  let token: string | null;
+  try {
+    token = await sessionToken();
+  } catch {
+    return failure('Could not reach the sign-in service. Check your connection and try again.', 503);
   }
-  return fetch(url, { ...init, headers });
+  if (!token) {
+    clerk.openSignIn(SIGN_IN);
+    return failure('Sign in with Google or GitHub, then try again.', 401);
+  }
+  return fetchAs(token, url, init);
 }
 
 /**

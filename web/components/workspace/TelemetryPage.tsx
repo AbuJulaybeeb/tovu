@@ -12,6 +12,7 @@ import {
   Terminal,
   WifiOff,
 } from 'lucide-react';
+import { EventStream } from '../../event-stream.js';
 import type {
   Investigation,
   InvestigationEvent,
@@ -84,7 +85,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
 
     setEvents([]);
     setStreamStatus('connecting');
-    const es = new EventSource(`/api/investigations/${encodeURIComponent(selectedId)}/events`);
+    const es = new EventStream(`/api/investigations/${encodeURIComponent(selectedId)}/events`);
 
     es.onopen = () => setStreamStatus('live');
     es.onerror = () => setStreamStatus('error');
@@ -233,7 +234,7 @@ export const TelemetryPage: React.FC<TelemetryPageProps> = ({
             {telemetry ? (telemetry.coordinatorOnline ? 'Online' : 'Offline') : 'Unavailable'}
           </p>
           <p className={`text-[11px] font-mono mt-1 ${mutedText}`}>
-            Jobs completed: {telemetry?.totalRunsCompleted ?? 'unknown'}
+            Your completed jobs: {investigations.filter((i) => i.reportedRuns).length}
           </p>
         </div>
 

@@ -17,8 +17,9 @@ const passes = (process.argv[2] || 'test,security').split(',');
 const outFile = process.argv[3];
 const only = process.argv[4]?.split(',');
 
+const auth = { authorization: `Bearer ${process.env.TOVU_OPERATOR_TOKEN || 'local'}` };
 async function call<T>(path: string, body?: unknown): Promise<T> {
-  const res = await fetch(base + path, body === undefined ? {} : {
+  const res = await fetch(base + path, body === undefined ? { headers: auth } : {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${process.env.TOVU_OPERATOR_TOKEN || 'local'}` },
     body: JSON.stringify(body),

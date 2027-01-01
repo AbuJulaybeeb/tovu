@@ -8,17 +8,25 @@ import type {
 import {
   appendEvent,
   getInvestigation,
-  listInvestigations,
   nextInvestigationId,
   saveInvestigation,
 } from './db.js';
-import { fetchGitHubIssue, parseGitHubIssueUrl } from '../connectors/github.js';
+import { fetchGitHubIssue, githubUrl, parseGitHubIssueUrl } from '../connectors/github.js';
+import { packageNameOf, preparePullRequest, UnsupportedProjectError } from '../connectors/pull-request.js';
+import { isPullRequest, showVersion, sidesOf } from '../shared/labels.js';
 import { latestReleaseAt, prepareNpmPackagesForRunner } from '../connectors/npm.js';
-import { findPotentialDuplicates, indexInvestigationInPinecone } from '../connectors/pinecone.js';
+import { findPotentialDuplicates, indexInvestigationInPinecone, ownerTag } from '../connectors/pinecone.js';
 import { analyzeGitHubIssue } from './analyzer.js';
-import { inspectContentForSecurity } from './security.js';
-import { buildPoliteMaintainerReply, evaluateDeterministicVerdict } from './verdict.js';
+import { addedCode, inspectContentForSecurity } from './security.js';
+import {
+  buildPoliteMaintainerReply,
+  buildPullRequestReply,
+  evaluateDeterministicVerdict,
+  evaluatePullRequest,
+} from './verdict.js';
 import { resolveRunnerUrl, RunnerClient } from './runner-client.js';
+import { investigationsOf, ownerOf } from './usage.js';
+import type { Viewer } from './auth.js';
 import { executeRunnerJob } from '../runner/sandbox.js';
 
 export const sseBus = new EventEmitter();
@@ -52,7 +60,8 @@ export interface CreateInvestigationInput {
 }
 
 export async function createAndStartInvestigation(
-  input: CreateInvestigationInput
+  input: CreateInvestigationInput,
+  viewer: Viewer
 ): Promise<Investigation> {
   const parsed = parseGitHubIssueUrl(input.issueUrl);
   const id = nextInvestigationId();
@@ -97,18 +106,19 @@ export async function createAndStartInvestigation(
 
   // On Vercel serverless, await pipeline inside the request lifecycle so the function doesn't freeze before completion
   if (process.env.VERCEL) {
-    await runPreExecutionPipeline(id, input);
+    await runPreExecutionPipeline(id, input, viewer);
     return getInvestigation(id) || inv;
   }
 
   // On persistent servers (local / Fly.io Sprite), run asynchronously so SSE streams live telemetry immediately
-  void runPreExecutionPipeline(id, input);
+  void runPreExecutionPipeline(id, input, viewer);
   return inv;
 }
 
 async function runPreExecutionPipeline(
   id: string,
-  input: CreateInvestigationInput
+  input: CreateInvestigationInput,
+  viewer: Viewer
 ): Promise<void> {
   const startedAt = Date.now();
   const inv = getInvestigation(id);
@@ -118,7 +128,7 @@ async function runPreExecutionPipeline(
     // 1. ANALYSING — Fetch live GitHub issue
     inv.status = 'ANALYSING';
     updateAndBroadcast(inv);
-    emitEvent(id, 'ANALYSING', 'info', `Fetching live GitHub issue ${inv.repository}#${inv.issueNumber}...`);
+    emitEvent(id, 'ANALYSING', 'info', `Fetching live GitHub ${parseGitHubIssueUrl(inv.issueUrl).kind === 'pull' ? 'pull request' : 'issue'} ${inv.repository}#${inv.issueNumber}...`);
 
     const parsed = parseGitHubIssueUrl(inv.issueUrl);
     const ghIssue = await fetchGitHubIssue(parsed);
@@ -127,6 +137,13 @@ async function runPreExecutionPipeline(
     inv.issueAuthor = ghIssue.author;
     inv.issueState = ghIssue.state;
     inv.issueBody = ghIssue.body;
+    const pr = ghIssue.pullRequest;
+    if (pr) {
+      // GitHub also opens a pull request under /issues/<number>.
+      inv.issueUrl = githubUrl(inv.repository, 'pull', inv.issueNumber);
+      inv.pullRequest = { number: pr.number, baseSha: pr.baseSha, headSha: pr.headSha, paths: pr.paths };
+      ghIssue.repoPackageName = (await packageNameOf(inv.repository, pr).catch(() => null)) ?? ghIssue.repoPackageName;
+    }
     updateAndBroadcast(inv);
 
     emitEvent(
@@ -136,8 +153,12 @@ async function runPreExecutionPipeline(
       `Loaded "${ghIssue.title}" by @${ghIssue.author} (${ghIssue.state})`
     );
 
+    if (pr) {
+      emitEvent(id, 'ANALYSING', 'info', `The pull request changes ${pr.paths.length} file(s): ${pr.paths.slice(0, 4).join(', ')}${pr.paths.length > 4 ? '…' : ''}`);
+    }
+
     // Check semantic duplicate memory (Pinecone or local cosine)
-    const duplicates = await findPotentialDuplicates(inv, listInvestigations());
+    const duplicates = await findPotentialDuplicates(inv, investigationsOf(viewer), viewer.operator ? null : ownerTag(viewer.userId));
     if (duplicates.length > 0) {
       inv.potentialDuplicates = duplicates;
       emitEvent(
@@ -167,7 +188,7 @@ async function runPreExecutionPipeline(
     if (analysis.aiError) {
       emitEvent(id, 'ANALYSING', 'warn', 'The AI did not answer, so only code already in the issue can be tested.');
     } else if (analysis.analysisMode === 'llm') {
-      emitEvent(id, 'ANALYSING', 'success', analysis.sufficientInformation ? 'AI read the issue and wrote a minimal test.' : 'AI read the issue and found nothing that can be tested in plain Node.js.');
+      emitEvent(id, 'ANALYSING', 'success', analysis.sufficientInformation ? `AI read the ${pr ? 'pull request' : 'issue'} and wrote a minimal test.` : `AI read the ${pr ? 'pull request' : 'issue'} and found nothing that can be tested in plain Node.js.`);
     }
 
     // 2. INSPECTING — Scan issue body + generated test for prompt injection / hostile payloads
@@ -176,7 +197,7 @@ async function runPreExecutionPipeline(
     emitEvent(id, 'INSPECTING', 'info', 'Running security & prompt-injection inspection on issue text and test script...');
 
     const fullIssueText = `${ghIssue.title}\n${ghIssue.body}\n${ghIssue.comments.join('\n')}`;
-    const flags = inspectContentForSecurity(fullIssueText, analysis.generatedTest);
+    const flags = inspectContentForSecurity(fullIssueText, analysis.generatedTest, pr ? addedCode(pr.files) : '');
     inv.securityFlags = flags;
 
     if (flags.length > 0) {
@@ -203,7 +224,8 @@ async function runPreExecutionPipeline(
       inv.verdict = 'UNCLEAR';
       inv.verdictReason =
         analysis.insufficientReason || 'Issue lacks sufficient information to build a deterministic JS test.';
-      inv.suggestedReply = buildPoliteMaintainerReply({
+      // Asking for a version and input data makes no sense for, say, a documentation change.
+      if (!pr) inv.suggestedReply = buildPoliteMaintainerReply({
         issueAuthor: inv.issueAuthor,
         packageName: inv.packageName || inv.repository,
         reportedVersion: inv.reportedVersion || 'unknown',
@@ -221,7 +243,7 @@ async function runPreExecutionPipeline(
       return;
     }
 
-    if (!inv.reportedVersion && ghIssue.createdAt) {
+    if (!pr && !inv.reportedVersion && ghIssue.createdAt) {
       inv.reportedVersion = await latestReleaseAt(analysis.packageName, ghIssue.createdAt).catch(() => null);
       if (inv.reportedVersion) {
         updateAndBroadcast(inv);
@@ -303,10 +325,16 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
       id,
       'PREPARING',
       'info',
-      `Coordinator downloading real npm tarballs for "${inv.packageName}" (reported: ${inv.reportedVersion || 'latest'}) so Runner stays offline...`
+      isPullRequest(inv)
+        ? `Coordinator downloading ${inv.packageName} as it was before the pull request and with it, so the Runner stays offline...`
+        : `Coordinator downloading real npm tarballs for "${inv.packageName}" (reported: ${inv.reportedVersion || 'latest'}) so Runner stays offline...`
     );
 
-    const prepared = await prepareNpmPackagesForRunner(inv.packageName, inv.reportedVersion);
+    const source = inv.pullRequest
+      ? await preparePullRequest(inv.repository, inv.pullRequest, inv.packageName, inv.reportedVersion)
+      : null;
+    const prepared = source ?? (await prepareNpmPackagesForRunner(inv.packageName, inv.reportedVersion));
+    if (source?.note) emitEvent(id, 'PREPARING', 'warn', source.note);
     const asked = inv.reportedVersion?.replace(/^[v^~=\s]+/, '').trim();
     if (asked && !`${prepared.resolvedReportedVersion}.`.startsWith(`${asked}.`)) {
       emitEvent(
@@ -333,8 +361,8 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
       'PREPARING',
       'success',
       prepared.latestPackage
-        ? `Prepared ${inv.packageName}@${prepared.resolvedReportedVersion} and latest @${prepared.resolvedLatestVersion}.`
-        : `Prepared ${inv.packageName}@${prepared.resolvedReportedVersion} (already latest version).`
+        ? `Prepared ${inv.packageName}: ${showVersion(prepared.resolvedReportedVersion)} and ${showVersion(prepared.latestPackage.version)}.`
+        : `Prepared ${inv.packageName}: ${showVersion(prepared.resolvedReportedVersion)}${source ? '' : ' (already the latest version)'}.`
     );
 
     // 4. EXECUTING — Send job to Isolated Runner Sprite
@@ -379,7 +407,7 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
       id,
       'RUNNER',
       'info',
-      `Reported v${runnerData.reportedRuns.version}: ${runnerData.reportedRuns.bugReproducedCount}/${runnerData.reportedRuns.totalRuns} reproduced, ${runnerData.reportedRuns.passedWithoutBugCount}/${runnerData.reportedRuns.totalRuns} passed.`
+      `${sidesOf(inv).before}, ${showVersion(runnerData.reportedRuns.version)}: ${runnerData.reportedRuns.bugReproducedCount}/${runnerData.reportedRuns.totalRuns} reproduced, ${runnerData.reportedRuns.passedWithoutBugCount}/${runnerData.reportedRuns.totalRuns} passed.`
     );
 
     if (runnerData.latestRuns) {
@@ -387,7 +415,7 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
         id,
         'RUNNER',
         'info',
-        `Latest v${runnerData.latestRuns.version}: ${runnerData.latestRuns.bugReproducedCount}/${runnerData.latestRuns.totalRuns} reproduced, ${runnerData.latestRuns.passedWithoutBugCount}/${runnerData.latestRuns.totalRuns} passed.`
+        `${sidesOf(inv).after}, ${showVersion(runnerData.latestRuns.version)}: ${runnerData.latestRuns.bugReproducedCount}/${runnerData.latestRuns.totalRuns} reproduced, ${runnerData.latestRuns.passedWithoutBugCount}/${runnerData.latestRuns.totalRuns} passed.`
       );
     }
 
@@ -427,16 +455,20 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
     inv.status = 'EVALUATING';
     updateAndBroadcast(inv);
 
-    const evaluation = evaluateDeterministicVerdict(runnerData.reportedRuns, runnerData.latestRuns);
+    const evaluation = source
+      ? evaluatePullRequest(runnerData.reportedRuns, runnerData.latestRuns, source.note)
+      : evaluateDeterministicVerdict(runnerData.reportedRuns, runnerData.latestRuns);
     inv.verdict = evaluation.verdict;
     inv.verdictReason = evaluation.reason;
-    inv.suggestedReply = buildPoliteMaintainerReply({
-      issueAuthor: inv.issueAuthor,
-      packageName: inv.packageName,
-      reportedVersion: inv.reportedVersion,
-      latestVersion: inv.latestVersion,
-      evaluation,
-    });
+    inv.suggestedReply = source
+      ? buildPullRequestReply(inv.issueAuthor, inv.packageName, evaluation)
+      : buildPoliteMaintainerReply({
+          issueAuthor: inv.issueAuthor,
+          packageName: inv.packageName,
+          reportedVersion: inv.reportedVersion,
+          latestVersion: inv.latestVersion,
+          evaluation,
+        });
 
     inv.status = cleanup.confirmed ? 'COMPLETED' : 'CLEANUP_FAILED';
     inv.durationMs = Date.now() - startedAt;
@@ -450,14 +482,15 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
     );
 
     // Index in Pinecone memory if configured
-    void indexInvestigationInPinecone(inv);
+    void indexInvestigationInPinecone(inv, ownerTag(ownerOf(id)));
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
-    inv.status = 'EXECUTION_FAILED';
+    const unsupported = err instanceof UnsupportedProjectError;
+    inv.status = unsupported ? 'UNSUPPORTED_PROJECT' : 'EXECUTION_FAILED';
     inv.verdict = 'UNCLEAR';
-    inv.verdictReason = `Execution failed: ${msg}`;
+    inv.verdictReason = unsupported ? msg : `Execution failed: ${msg}`;
     inv.durationMs = Date.now() - startedAt;
     updateAndBroadcast(inv);
-    emitEvent(id, 'EXECUTION_FAILED', 'error', msg);
+    emitEvent(id, inv.status, unsupported ? 'warn' : 'error', msg);
   }
 }
