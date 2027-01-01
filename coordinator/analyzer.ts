@@ -163,12 +163,18 @@ const PULL_REQUEST_RULES = [
   '- When the change is only documentation, tests, tooling, types or browser code, set sufficientInformation to false and say in insufficientReason what the pull request changes.',
 ].join('\n');
 
-/** The diff, with the code first and its tests after, since either can be very long. */
-function describeDiff(files: Array<{ path: string; patch: string }>): string {
-  const isTest = (p: string) => /(?:^|\/)(?:tests?|__tests__|specs?)\/|[.-](?:test|spec)\./i.test(p);
-  const part = (wanted: boolean, limit: number) =>
-    files.filter((f) => isTest(f.path) === wanted).map((f) => `--- ${f.path}\n${f.patch}`).join('\n').slice(0, limit);
-  return `${part(false, 8000)}\n${part(true, 6000)}`;
+/** Every changed file by name, then the diff: shipped code first, its tests next, and the rest if it fits. */
+export function describeDiff(files: Array<{ path: string; patch: string }>): string {
+  const rank = ({ path }: { path: string }) =>
+    !/\.[cm]?[jt]sx?$/.test(path) ? 2 : /(?:^|\/)(?:tests?|__tests__|specs?)\/|[.-](?:test|spec)\./i.test(path) ? 1 : 0;
+  const part = (wanted: number, limit: number) =>
+    files.filter((f) => rank(f) === wanted).map((f) => `--- ${f.path}\n${f.patch}`).join('\n').slice(0, limit);
+  return [
+    `Changed files (${files.length}): ${files.slice(0, 60).map((f) => f.path).join(', ')}`,
+    part(0, 8000),
+    part(1, 5000),
+    part(2, 1500),
+  ].join('\n');
 }
 
 interface LlmTarget {

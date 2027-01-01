@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { packageDirOf, runsFromSource } from '../connectors/pull-request.js';
+import { describeDiff } from '../coordinator/analyzer.js';
 import { addedCode, inspectContentForSecurity } from '../coordinator/security.js';
 import { evaluatePullRequest } from '../coordinator/verdict.js';
 import { isPullRequest, showVersion, sidesOf } from '../shared/labels.js';
@@ -49,6 +50,17 @@ describe('pull requests', () => {
     expect(inspectContentForSecurity('', '', addedCode([{ path: 'lib/index.js', patch }])).map((f) => f.id)).toEqual(['SH-001']);
     expect(addedCode([{ path: 'test/index.js', patch }, { path: 'README.md', patch }])).toBe('');
     expect(inspectContentForSecurity('', '', 'if (process.env.NODE_ENV) {}')).toEqual([]);
+  });
+
+  it('show the AI the shipped code even when a long document comes first', () => {
+    const diff = describeDiff([
+      { path: 'docs/GUIDE.md', patch: '+words '.repeat(5000) },
+      { path: 'test/a.js', patch: '+a test' },
+      { path: 'lib/a.js', patch: '+the fix' },
+    ]);
+    expect(diff).toContain('docs/GUIDE.md, test/a.js, lib/a.js');
+    expect(diff.indexOf('+the fix')).toBeLessThan(diff.indexOf('+a test'));
+    expect(diff.length).toBeLessThan(2000);
   });
 
   it('are labelled as before and after', () => {
