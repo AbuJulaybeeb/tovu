@@ -9,7 +9,7 @@
 
   <p>
     <a href="https://fly.io"><img src="https://img.shields.io/badge/Fly.io-Hack--mas%202026-14532D?style=for-the-badge" alt="Fly.io Hack-mas 2026" /></a>
-    <a href="https://tovu-coordinator-api.fly.dev/"><img src="https://img.shields.io/badge/Interface%20Preview-Fly.io-1B5E20?style=for-the-badge" alt="Interface preview on Fly.io" /></a>
+    <a href="https://tovu-coordinator-caix7.sprites.app/"><img src="https://img.shields.io/badge/Live%20Demo-Fly.io%20Sprites-1B5E20?style=for-the-badge" alt="Live demo on Fly.io Sprites" /></a>
     <a href="./LICENSE"><img src="https://img.shields.io/badge/License-MIT-EAB308?style=for-the-badge" alt="MIT License" /></a>
     <img src="https://img.shields.io/badge/TypeScript-React%2019%20%2B%20Node%2024-B91C1C?style=for-the-badge" alt="TypeScript React 19 + Node 24" />
     <img src="https://img.shields.io/badge/Runtime-Fly.io%20Sprites-0F172A?style=for-the-badge" alt="Fly.io Sprites" />
@@ -163,6 +163,7 @@ npm run build           # Production Vite bundle (dist/web)
 
 ### 3. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
 
+- **Live demo (Coordinator Sprite):** https://tovu-coordinator-caix7.sprites.app/ runs the full system, with the four connectors and the isolated Runner Sprite. Sign in with GitHub or Google to start an investigation. Investigations are public, so do not paste anything private.
 - **Preview copy (Fly Machine):** https://tovu-coordinator-api.fly.dev/ is built from `main` for looking at the interface. It is not a Sprite: it has no Sprites Connectors, runs tests in a child process on the same machine, and forgets its history when it sleeps. Everything described above happens on the two Sprites below.
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
 - **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`; `v1` is the empty baseline, `infra/deploy-runner.sh` snapshots the current one)

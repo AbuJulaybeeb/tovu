@@ -26,9 +26,9 @@ We gave TOVU the URLs of 10 closed public issues and compared its verdicts with 
 
 ## The one it got wrong
 
-The reporter of dotenv #1043 was testing unreleased code from `master` and named no version. TOVU then uses the newest npm release from before the issue was opened, 17.4.2, which did not have the feature yet. The bug is real: outside the Sprites, our own test shows it in 18.0.1 and not in 18.0.2.
+The reporter of dotenv #1043 was testing unreleased code from `master` and named no version. TOVU then uses the newest npm release from before the issue was opened, 17.4.2, which did not have the feature yet. The bug is real: our own test, run outside the Sprites, shows it in 18.0.1 and not in 18.0.2.
 
-Entering version 18.0.1 by hand does not give an answer yet either. That release loads `child_process` as it starts, the Runner's network guard blocks it, and the verdict is `UNCLEAR`. The guard in this repository allows the load and blocks only the use, but the live Runner still has the older one.
+With version 18.0.1 entered by hand, TOVU gets it right on the live Sprites: 3 of 3 on 18.0.1 and 0 of 3 on 18.0.10. That needed a Runner update made after the scored run, so it does not change the score.
 
 When an issue names no version, check which one TOVU picked before relying on `NOT_REPRODUCED`.
 
