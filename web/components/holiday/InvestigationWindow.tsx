@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { authedFetch } from '../../auth.js';
+import { isPullRequest, showVersion } from '../../../shared/labels.js';
 import { EventStream } from '../../event-stream.js';
 import type {
   CleanupStatus,
@@ -63,21 +64,21 @@ interface ParsedGitHubIssueUrl {
 // Mirrors connectors/github.ts parseGitHubIssueUrl so invalid or unsupported
 // URL formats are rejected before they reach the coordinator.
 const GITHUB_ISSUE_URL_PATTERN =
-  /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/(\d+)(?:[/?#].*)?$/i;
+  /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/(\d+)(?:[/?#].*)?$/i;
 
 const ISSUE_URL_ERROR =
-  'Use a GitHub issue URL in this format: https://github.com/owner/repository/issues/123. Pull requests and other links are not supported.';
+  'Use the link of a GitHub issue or pull request, such as https://github.com/owner/repository/issues/123 or https://github.com/owner/repository/pull/123.';
 
 export function parseGitHubIssueUrl(raw: string): ParsedGitHubIssueUrl | null {
   const match = raw.trim().match(GITHUB_ISSUE_URL_PATTERN);
   if (!match) return null;
   const owner = match[1];
   const repo = match[2];
-  const issueNumber = Number.parseInt(match[3], 10);
+  const issueNumber = Number.parseInt(match[4], 10);
   return {
     repository: `${owner}/${repo}`,
     issueNumber,
-    canonicalUrl: `https://github.com/${owner}/${repo}/issues/${issueNumber}`,
+    canonicalUrl: `https://github.com/${owner}/${repo}/${match[3].toLowerCase()}/${issueNumber}`,
   };
 }
 
@@ -263,7 +264,7 @@ const PIPELINE_STEPS: PipelineStepDefinition[] = [
   {
     key: 'ANALYSING',
     label: 'Analysing',
-    description: 'Reads the GitHub issue and builds a minimal test.',
+    description: 'Reads the report and builds a minimal test.',
     icon: FileSearch,
   },
   {
@@ -693,7 +694,7 @@ const IN_PROGRESS_STATUSES: ReadonlySet<InvestigationStatus> = new Set<Investiga
 ]);
 
 const EMPTY_ISSUE_ERROR =
-  'Enter a public GitHub issue URL, for example https://github.com/owner/repository/issues/123.';
+  'Enter the link of a public GitHub issue or pull request, for example https://github.com/owner/repository/issues/123.';
 
 interface FormFeedback {
   kind: 'success' | 'info' | 'error';
@@ -929,7 +930,7 @@ export function InvestigationWindow({
         setFeedback({
           kind: 'error',
           title: 'Submission rejected',
-          detail: apiErrorMessage(data, 'Check the issue URL and optional fields, then try again.'),
+          detail: apiErrorMessage(data, 'Check the link and optional fields, then try again.'),
         });
         return;
       }
@@ -1007,9 +1008,9 @@ export function InvestigationWindow({
             <GitBranch size={18} />
           </span>
           <div>
-            <h4 className="holiday-form__title">Start from a GitHub issue</h4>
+            <h4 className="holiday-form__title">Start from a GitHub issue or pull request</h4>
             <p className="holiday-form__subtitle">
-              Paste a public issue URL. Optional overrides help when the package or version is
+              Paste its link. Optional overrides help when the package or version is
               unclear.
             </p>
           </div>
@@ -1018,7 +1019,7 @@ export function InvestigationWindow({
         <div className="holiday-field">
           <div className="holiday-field__label-row">
             <label htmlFor={urlId} className="holiday-label">
-              GitHub issue URL{' '}
+              GitHub link{' '}
               <span className="holiday-label__tag holiday-label__tag--required">Required</span>
             </label>
           </div>
@@ -1045,7 +1046,7 @@ export function InvestigationWindow({
             />
           </div>
           <p id={urlHintId} className="holiday-hint">
-            Public GitHub issue URLs only. Pull requests, repositories, and other hosts are rejected.
+            Public GitHub issues and pull requests, open or closed.
           </p>
           {fieldErrors.issueUrl ? (
             <p id={urlErrorId} className="holiday-field-error" role="alert">
@@ -1230,7 +1231,7 @@ export function InvestigationWindow({
             {selected.latestVersion ? (
               <span className="holiday-selected__meta-item">
                 <Scale size={12} aria-hidden="true" />
-                Latest {selected.latestVersion}
+                {isPullRequest(selected) ? showVersion(selected.latestVersion) : `Latest ${selected.latestVersion}`}
               </span>
             ) : null}
             {selectedUpdatedAt ? (
@@ -1297,7 +1298,7 @@ export function InvestigationWindow({
           <div className="holiday-empty holiday-empty--compact">
             <FileSearch size={22} aria-hidden="true" />
             <p>No investigations yet.</p>
-            <span>Submit a public GitHub issue URL above to start the first investigation.</span>
+            <span>Submit a public GitHub issue or pull request above to start the first investigation.</span>
           </div>
         ) : (
           <div className="holiday-history__list" role="group" aria-label="Recent investigations">

@@ -84,7 +84,7 @@ describe('npm packages with dependencies', () => {
   it('keeps long file names and never writes outside the package', async () => {
     const tarball = Buffer.from(await packFixtureTarballBase64('x', '1.0.0', 'module.exports = 1;'), 'base64');
     const deep = `node_modules/${'very-long-package-name-'.repeat(6)}x`;
-    const names = readNpmTarball(bundleNpmTarballs([{ dir: '', tarball }, { dir: deep, tarball }])).map((f) => f.name);
+    const names = readNpmTarball(bundleNpmTarballs([{ dir: '', content: tarball }, { dir: deep, content: tarball }])).map((f) => f.name);
     expect(names).toContain(`${deep}/index.js`);
     expect(names.some((n) => n.startsWith('..') || path.isAbsolute(n))).toBe(false);
   });

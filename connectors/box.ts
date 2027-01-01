@@ -2,6 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { BoxExportRecord, Investigation } from '../shared/types.js';
+import { isPullRequest, showVersion, sidesOf } from '../shared/labels.js';
 import { buildGatewayEndpoint, isValidGatewayUrl } from './gateway.js';
 
 export function getBoxConnectorMode(): 'connector' | 'token' | 'local-vault' {
@@ -15,10 +16,10 @@ export function buildInvestigationMarkdownReport(inv: Investigation): string {
     `# TOVU Investigation Report — ${inv.id}`,
     '',
     `**Repository:** ${inv.repository}#${inv.issueNumber}`,
-    `**Issue:** ${inv.issueTitle}`,
+    `**${isPullRequest(inv) ? 'Pull request' : 'Issue'}:** ${inv.issueTitle}`,
     `**URL:** ${inv.issueUrl}`,
     `**Package:** ${inv.packageName ?? 'N/A'}`,
-    `**Versions Tested:** Reported \`${inv.reportedVersion ?? 'N/A'}\` vs Latest \`${inv.latestVersion ?? 'N/A'}\``,
+    `**Compared:** ${sidesOf(inv).before} \`${inv.reportedVersion ?? 'N/A'}\`, ${sidesOf(inv).after} \`${inv.latestVersion ?? 'N/A'}\``,
     `**Verdict:** \`${inv.verdict}\``,
     `**Security Status:** \`${inv.securityStatus}\``,
     `**Cleanup Confirmed:** \`${inv.cleanupStatus}\` (${inv.cleanupCheckpointId ?? 'N/A'})`,
@@ -43,7 +44,7 @@ export function buildInvestigationMarkdownReport(inv: Investigation): string {
 
   if (inv.reportedRuns) {
     lines.push(
-      `### Reported Version (\`v${inv.reportedRuns.version}\`) — ${inv.reportedRuns.bugReproducedCount}/${inv.reportedRuns.totalRuns} reproduced`
+      `### ${sidesOf(inv).before} (\`${showVersion(inv.reportedRuns.version)}\`) — ${inv.reportedRuns.bugReproducedCount}/${inv.reportedRuns.totalRuns} reproduced`
     );
     for (const a of inv.reportedRuns.attempts) {
       lines.push(
@@ -57,7 +58,7 @@ export function buildInvestigationMarkdownReport(inv: Investigation): string {
   if (inv.latestRuns) {
     lines.push(
       '',
-      `### Latest Version (\`v${inv.latestRuns.version}\`) — ${inv.latestRuns.bugReproducedCount}/${inv.latestRuns.totalRuns} reproduced`
+      `### ${sidesOf(inv).after} (\`${showVersion(inv.latestRuns.version)}\`) — ${inv.latestRuns.bugReproducedCount}/${inv.latestRuns.totalRuns} reproduced`
     );
     for (const a of inv.latestRuns.attempts) {
       lines.push(
@@ -75,7 +76,7 @@ export async function exportInvestigationToBox(inv: Investigation): Promise<BoxE
   const folder: BoxExportRecord['folder'] = isQuarantine
     ? 'Tovu/Quarantine'
     : 'Tovu/Investigations';
-  const fileName = `${inv.id}-${inv.repository.replace('/', '-')}-issue-${inv.issueNumber}.md`;
+  const fileName = `${inv.id}-${inv.repository.replace('/', '-')}-${isPullRequest(inv) ? 'pr' : 'issue'}-${inv.issueNumber}.md`;
   const markdown = buildInvestigationMarkdownReport(inv);
 
   const connectorUrl = isValidGatewayUrl(process.env.BOX_CONNECTOR_URL)

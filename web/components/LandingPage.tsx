@@ -365,7 +365,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
               darkMode ? 'text-white/70' : 'text-[#4B5550]'
             }`}
           >
-            Paste any public GitHub issue. TOVU scans for prompt injection, executes a minimal test{' '}
+            Paste any public GitHub issue or pull request, open or closed. TOVU scans for prompt injection, executes a minimal test{' '}
             <strong>3× on reported vs. latest</strong> inside an air-gapped Runner with zero API
             keys, and returns deterministic proof.
           </p>

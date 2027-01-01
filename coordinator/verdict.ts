@@ -113,6 +113,57 @@ export function evaluateDeterministicVerdict(
   };
 }
 
+/**
+ * The same test on the code before and after a pull request. Each side is judged by the rules
+ * above; this only says what the pair means. `note` explains why the second side is missing.
+ */
+export function evaluatePullRequest(
+  before: VersionRunSummary,
+  after: VersionRunSummary | null,
+  note: string | null
+): VerdictEvaluation {
+  const old = evaluateDeterministicVerdict(before, null);
+  const now = after && evaluateDeterministicVerdict(after, null);
+  const runs = (s: VersionRunSummary) => `${s.bugReproducedCount}/${s.totalRuns}`;
+  const result = (verdict: Verdict, reason: string, fixed = false, present = false): VerdictEvaluation => ({
+    verdict,
+    reason,
+    fixedInLatest: fixed,
+    stillPresentInLatest: present,
+  });
+
+  if (old.verdict === 'UNCLEAR') return result('UNCLEAR', `Before the pull request: ${old.reason}`);
+  if (!after || !now) {
+    const found = old.verdict === 'REPRODUCED' ? 'The problem shows' : 'The problem does not show';
+    return result(old.verdict, `${found} in the published release ${before.version} (${runs(before)} runs). ${note ?? ''}`.trim());
+  }
+  if (now.verdict === 'UNCLEAR') {
+    return result('UNCLEAR', `The problem shows in ${runs(before)} runs before the pull request, but the test gave no clear result with it: ${now.reason}`);
+  }
+  if (old.verdict === 'REPRODUCED') {
+    return now.verdict === 'NOT_REPRODUCED'
+      ? result('REPRODUCED', `The pull request fixes the problem: it shows in ${runs(before)} runs before the change and in ${runs(after)} with it.`, true)
+      : result('REPRODUCED', `The pull request does not fix the problem: it shows in ${runs(before)} runs before the change and still in ${runs(after)} with it.`, false, true);
+  }
+  return now.verdict === 'REPRODUCED'
+    ? result('REPRODUCED', `The pull request introduces the problem: it shows in ${runs(before)} runs before the change and in ${runs(after)} with it.`, false, true)
+    : result('NOT_REPRODUCED', `The test passes both before the pull request and with it, so it does not show what the change does.`);
+}
+
+export function buildPullRequestReply(author: string, packageName: string, evaluation: VerdictEvaluation): string {
+  return [
+    `Hi ${author ? `@${author}` : 'there'}, thanks for this pull request!`,
+    '',
+    `We ran one minimal test of \`${packageName}\` three times in an isolated environment on the code before this change, and three times with it where that was possible.`,
+    '',
+    evaluation.reason,
+    '',
+    evaluation.fixedInLatest
+      ? 'The test is attached, in case it is useful as a regression test.'
+      : 'If the test misses the point of the change, could you share a short snippet that shows the difference?',
+  ].join('\n');
+}
+
 export function buildPoliteMaintainerReply(params: {
   issueAuthor: string;
   packageName: string;

@@ -1,3 +1,4 @@
+import { showVersion, sidesOf } from '../../../shared/labels.js';
 import React from 'react';
 import { CheckCircle2, CircleHelp, FileText, Info, ShieldAlert, XCircle, type LucideIcon } from 'lucide-react';
 import type { Investigation, RunAttempt, VersionRunSummary } from '../../../shared/types.js';
@@ -61,7 +62,7 @@ function VersionRuns({ label, runs }: { label: string; runs: VersionRunSummary |
       {runs ? (
         <>
           <p className="holiday-evidence-card__title">
-            v{runs.version} · {runs.bugReproducedCount}/{runs.totalRuns} reproduced
+            {showVersion(runs.version)} · {runs.bugReproducedCount}/{runs.totalRuns} reproduced
           </p>
           {runs.attempts.map((attempt) => (
             <AttemptRow key={attempt.attempt} attempt={attempt} />
@@ -127,8 +128,8 @@ export function EvidenceWindow({ investigations, investigationId, onSelect }: Ev
 
       {inv.reportedRuns || inv.latestRuns ? (
         <div className="holiday-run-grid">
-          <VersionRuns label="Reported version" runs={inv.reportedRuns} />
-          <VersionRuns label="Latest version" runs={inv.latestRuns} />
+          <VersionRuns label={sidesOf(inv).before} runs={inv.reportedRuns} />
+          <VersionRuns label={sidesOf(inv).after} runs={inv.latestRuns} />
         </div>
       ) : null}
 

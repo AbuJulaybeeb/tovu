@@ -104,6 +104,8 @@ export interface Investigation {
   cleanupStatus: CleanupStatus;
   cleanupCheckpointId: string | null;
   boxExport: BoxExportRecord | null;
+  /** Which code to compare, when `issueUrl` is a pull request. */
+  pullRequest?: { number: number; baseSha: string; headSha: string; paths: string[] };
   createdAt: string;
   updatedAt: string;
   durationMs: number | null;

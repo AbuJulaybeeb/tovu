@@ -154,6 +154,23 @@ const SYSTEM_PROMPT = [
   'Set sufficientInformation to false, leave generatedTest empty and explain in insufficientReason when the reported problem cannot be observed by requiring the package in plain Node.js: for example TypeScript types, bundlers, browsers, documentation, package managers or installation. Never write a test of some unrelated behaviour instead.',
 ].join('\n');
 
+const PULL_REQUEST_RULES = [
+  'This is a PULL REQUEST, not an issue. The same test will run on the code before the change and on the code with it.',
+  '- Test the problem the change fixes. It must print `TOVU_BUG_REPRODUCED` on the code BEFORE the change and `TOVU_BUG_NOT_REPRODUCED` on correct code. For a new feature, the missing feature is the problem.',
+  '- Take the exact input and expected value from the description, the linked issue or the tests in the diff. Do not assume the change is right: check the result it promises.',
+  '- Use only what the package exports to its users.',
+  '- Leave reportedVersion empty. packageName is the package whose code changes.',
+  '- When the change is only documentation, tests, tooling, types or browser code, set sufficientInformation to false and say in insufficientReason what the pull request changes.',
+].join('\n');
+
+/** The diff, with the code first and its tests after, since either can be very long. */
+function describeDiff(files: Array<{ path: string; patch: string }>): string {
+  const isTest = (p: string) => /(?:^|\/)(?:tests?|__tests__|specs?)\/|[.-](?:test|spec)\./i.test(p);
+  const part = (wanted: boolean, limit: number) =>
+    files.filter((f) => isTest(f.path) === wanted).map((f) => `--- ${f.path}\n${f.patch}`).join('\n').slice(0, limit);
+  return `${part(false, 8000)}\n${part(true, 6000)}`;
+}
+
 interface LlmTarget {
   gemini: boolean;
   baseUrl: string;
@@ -275,10 +292,15 @@ async function analyzeWithLLM(issue: GitHubIssueData): Promise<AnalyzedIssue | n
   const userPrompt = [
     `Repository: ${issue.repository}`,
     `Repo package.json name: ${issue.repoPackageName || 'unknown'}`,
-    `Issue #${issue.issueNumber}: ${issue.title}`,
+    issue.pullRequest ? `\n${PULL_REQUEST_RULES}\n` : '',
+    `${issue.pullRequest ? 'Pull request' : 'Issue'} #${issue.issueNumber}: ${issue.title}`,
     '',
-    'Issue Body:',
+    'Body:',
     issue.body.slice(0, 6000),
+    issue.pullRequest?.linkedIssue
+      ? `\nLinked issue #${issue.pullRequest.linkedIssue.number}: ${issue.pullRequest.linkedIssue.title}\n${issue.pullRequest.linkedIssue.body.slice(0, 4000)}`
+      : '',
+    issue.pullRequest ? `\nDiff:\n${describeDiff(issue.pullRequest.files)}` : '',
     issue.comments.length > 0 ? `\nComments:\n${issue.comments.slice(0, 3).join('\n---\n').slice(0, 2500)}` : '',
   ].join('\n');
 
@@ -295,7 +317,7 @@ async function analyzeWithLLM(issue: GitHubIssueData): Promise<AnalyzedIssue | n
   return {
     analysisMode: 'llm',
     packageName: text('packageName') || inferPackageName(issue),
-    reportedVersion: text('reportedVersion').replace(/^v/, '') || null,
+    reportedVersion: (!issue.pullRequest && text('reportedVersion').replace(/^v/, '')) || null,
     summary: text('summary') || issue.title,
     expectedBehavior: text('expectedBehavior') || 'Package should handle input according to specification.',
     actualBehavior: text('actualBehavior') || 'Reported failure or unexpected behavior occurs.',
@@ -319,7 +341,7 @@ export async function analyzeGitHubIssue(
   if (overrides?.customTestCode?.trim()) {
     const pkg = overrides.packageName?.trim() || inferPackageName(issue);
     const ver =
-      overrides.reportedVersion?.trim() || extractSemver(`${issue.title}\n${issue.body}`);
+      overrides.reportedVersion?.trim() || (issue.pullRequest ? null : extractSemver(`${issue.title}\n${issue.body}`));
     return {
       analysisMode: 'deterministic',
       packageName: pkg,
@@ -354,7 +376,7 @@ export async function analyzeGitHubIssue(
   // Deterministic issue parser (no LLM key required)
   const fullText = `${issue.title}\n${issue.body}\n${issue.comments.join('\n')}`;
   const packageName = overrides?.packageName?.trim() || inferPackageName(issue);
-  const reportedVersion = overrides?.reportedVersion?.trim() || extractSemver(fullText);
+  const reportedVersion = overrides?.reportedVersion?.trim() || (issue.pullRequest ? null : extractSemver(fullText));
   const codeBlocks = extractCodeBlocks(`${issue.body}\n${issue.comments.join('\n')}`);
 
   if (!packageName) {

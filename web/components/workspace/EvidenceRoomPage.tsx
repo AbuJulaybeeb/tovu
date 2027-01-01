@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import type { Investigation, VersionRunSummary } from '../../../shared/types.js';
 import { readFetch } from '../../auth.js';
+import { isPullRequest, showVersion, sidesOf } from '../../../shared/labels.js';
 import { reviewInvestigation } from '../../actions.js';
 import { VerdictBadge } from '../VerdictBadge.js';
 import { copyToClipboard, mergeEvidencePayload, type EvidencePayload } from './helpers.js';
@@ -63,7 +64,7 @@ function RunMatrixColumn({
             {title}
           </span>
           <span className="font-mono text-xs px-2 py-0.5 rounded bg-[#C4F135]/20 text-[#3F6212] dark:text-[#C4F135]">
-            v{summary.version}
+            {showVersion(summary.version)}
           </span>
         </div>
         <span className="font-mono text-[11px] opacity-70">
@@ -362,7 +363,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
                     {fixedInLatest && (
                       <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-[11px] font-bold bg-[#C4F135]/25 text-[#365314] dark:text-[#C4F135]">
                         <Sparkles className="w-3.5 h-3.5" />
-                        Fixed in Latest (v{active.latestVersion})
+                        {isPullRequest(active) ? 'Fixed by this PR' : `Fixed in Latest (v${active.latestVersion})`}
                       </span>
                     )}
                     <VerdictBadge verdict={active.verdict} status={active.status} />
@@ -386,12 +387,12 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
               <section className="grid grid-cols-1 xl:grid-cols-2 gap-4">
                 <RunMatrixColumn
                   summary={active.reportedRuns}
-                  title="Reported Version (3 Runs)"
+                  title={`${sidesOf(active).before} (3 runs)`}
                   darkMode={darkMode}
                 />
                 <RunMatrixColumn
                   summary={active.latestRuns}
-                  title="Latest Version (3 Runs)"
+                  title={`${sidesOf(active).after} (3 runs)`}
                   darkMode={darkMode}
                 />
               </section>

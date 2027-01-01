@@ -1,3 +1,4 @@
+import type { PullRequestRef } from './pull-request.js';
 import { buildGatewayEndpoint, isValidGatewayUrl, normalizeGatewayBaseUrl } from './gateway.js';
 
 export interface ParsedGitHubIssueUrl {
@@ -5,6 +6,7 @@ export interface ParsedGitHubIssueUrl {
   repo: string;
   repository: string;
   issueNumber: number;
+  kind: 'issue' | 'pull';
   canonicalUrl: string;
 }
 
@@ -21,26 +23,39 @@ export interface GitHubIssueData {
   repoPackageName: string | null;
   /** ISO time the issue was opened. */
   createdAt?: string;
+  /** Present when the number belongs to a pull request. */
+  pullRequest?: PullRequestData;
 }
+
+export interface PullRequestData extends PullRequestRef {
+  files: Array<{ path: string; patch: string }>;
+  /** The issue it says it fixes, which often describes the problem better. */
+  linkedIssue: { number: number; title: string; body: string } | null;
+}
+
+export const githubUrl = (repository: string, kind: 'issue' | 'pull', number: number) =>
+  `https://github.com/${repository}/${kind === 'pull' ? 'pull' : 'issues'}/${number}`;
 
 export function parseGitHubIssueUrl(rawUrl: string): ParsedGitHubIssueUrl {
   const trimmed = rawUrl.trim();
   const match = trimmed.match(
-    /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/issues\/(\d+)(?:[/?#].*)?$/i
+    /^https?:\/\/(?:www\.)?github\.com\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+)\/(issues|pull)\/(\d+)(?:[/?#].*)?$/i
   );
   if (!match) {
     throw new Error(
-      'Invalid GitHub issue URL. Expected format: https://github.com/<owner>/<repo>/issues/<number>'
+      'Use the link of a GitHub issue or pull request, such as https://github.com/<owner>/<repo>/issues/<number> or .../pull/<number>'
     );
   }
-  const [, owner, repo, numStr] = match;
+  const [, owner, repo, type, numStr] = match;
+  const kind = type.toLowerCase() === 'pull' ? 'pull' : 'issue';
   const issueNumber = Number.parseInt(numStr, 10);
   return {
     owner,
     repo,
     repository: `${owner}/${repo}`,
     issueNumber,
-    canonicalUrl: `https://github.com/${owner}/${repo}/issues/${issueNumber}`,
+    kind,
+    canonicalUrl: githubUrl(`${owner}/${repo}`, kind, issueNumber),
   };
 }
 
@@ -100,6 +115,7 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
     state?: string;
     user?: { login?: string };
     repository_url?: string;
+    pull_request?: { merged_at?: string | null };
   };
 
   // Transferred issues redirect, so follow the issue to the repository it lives in now.
@@ -152,6 +168,10 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
     // Non-fatal
   }
 
+  const pullRequest = issueJson.pull_request
+    ? await fetchPullRequest(repoUrl, headers, parsed.issueNumber, issueJson.body || '')
+    : undefined;
+
   return {
     owner: parsed.owner,
     repo: parsed.repo,
@@ -160,9 +180,40 @@ export async function fetchGitHubIssue(parsed: ParsedGitHubIssueUrl): Promise<Gi
     title: issueJson.title || `Issue #${parsed.issueNumber}`,
     body: issueJson.body || '',
     author: issueJson.user?.login || 'reporter',
-    state: issueJson.state || 'open',
+    state: issueJson.pull_request?.merged_at ? 'merged' : issueJson.state || 'open',
+    pullRequest,
     createdAt: issueJson.created_at,
     comments,
     repoPackageName,
+  };
+}
+
+async function getJson<T>(url: string, headers: Record<string, string>): Promise<T | null> {
+  const res = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
+  return res.ok ? ((await res.json()) as T) : null;
+}
+
+async function fetchPullRequest(
+  repoUrl: string,
+  headers: Record<string, string>,
+  number: number,
+  body: string
+): Promise<PullRequestData> {
+  const pull = await getJson<{ base: { sha: string }; head: { sha: string } }>(`${repoUrl}/pulls/${number}`, headers);
+  if (!pull) throw new Error(`GitHub did not return the code of pull request #${number}.`);
+  const linked = body.match(/\b(?:fix(?:e[sd])?|close[sd]?|resolve[sd]?):?\s+(?:https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/issues\/|#)(\d+)/i)?.[1];
+  const [files, comparison, issue] = await Promise.all([
+    getJson<Array<{ filename: string; patch?: string }>>(`${repoUrl}/pulls/${number}/files?per_page=100`, headers),
+    // The base branch moves on, so compare with the commit this work started from.
+    getJson<{ merge_base_commit?: { sha?: string } }>(`${repoUrl}/compare/${pull.base.sha}...${pull.head.sha}?per_page=1`, headers).catch(() => null),
+    linked ? getJson<{ title?: string; body?: string | null }>(`${repoUrl}/issues/${linked}`, headers).catch(() => null) : null,
+  ]);
+  return {
+    number,
+    baseSha: comparison?.merge_base_commit?.sha ?? pull.base.sha,
+    headSha: pull.head.sha,
+    paths: (files ?? []).map((f) => f.filename),
+    files: (files ?? []).map((f) => ({ path: f.filename, patch: f.patch ?? '' })),
+    linkedIssue: issue ? { number: Number(linked), title: issue.title ?? '', body: issue.body ?? '' } : null,
   };
 }

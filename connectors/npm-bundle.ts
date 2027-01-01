@@ -4,10 +4,11 @@ import zlib from 'node:zlib';
 /** One package to place in the bundle, and where: '' for the root, else 'node_modules/<name>/...'. */
 export interface BundlePart {
   dir: string;
-  tarball: Buffer;
+  /** An npm tarball, or its files when they are already unpacked. */
+  content: Buffer | TarFile[];
 }
 
-interface TarFile {
+export interface TarFile {
   name: string;
   data: Buffer;
 }
@@ -74,7 +75,7 @@ export function bundleNpmTarballs(parts: BundlePart[]): Buffer {
   const blocks: Buffer[] = [];
   let total = 0;
   for (const part of parts) {
-    for (const file of readNpmTarball(part.tarball)) {
+    for (const file of (Buffer.isBuffer(part.content) ? readNpmTarball(part.content) : part.content)) {
       // Never run, and often the largest files in a package.
       if (/\.(?:map|md|d\.[cm]?ts)$/i.test(file.name)) continue;
       total += file.data.length;

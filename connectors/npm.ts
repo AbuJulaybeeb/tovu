@@ -1,6 +1,6 @@
 import semver from 'semver';
 import type { RunnerPackageSpec } from '../shared/types.js';
-import { bundleNpmTarballs, type BundlePart } from './npm-bundle.js';
+import { bundleNpmTarballs, type BundlePart, type TarFile } from './npm-bundle.js';
 
 interface NpmVersion {
   version: string;
@@ -62,9 +62,9 @@ export function newestReleaseBefore(time: Record<string, string>, published: str
   return semver.rsort(available)[0] ?? null;
 }
 
-async function loadTarball(url: string): Promise<Buffer> {
-  const res = await fetch(url, { signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`Failed to download npm tarball (${res.status}): ${url}`);
+export async function loadTarball(url: string, timeoutMs = 20_000): Promise<Buffer> {
+  const res = await fetch(url, { signal: AbortSignal.timeout(timeoutMs) });
+  if (!res.ok) throw new Error(`Failed to download ${url} (HTTP ${res.status})`);
   return Buffer.from(await res.arrayBuffer());
 }
 
@@ -161,28 +161,50 @@ function parentDir(dir: string): string | null {
   return at === -1 ? '' : dir.slice(0, at);
 }
 
-async function buildPackage(name: string, root: NpmVersion): Promise<{ spec: RunnerPackageSpec; dependencies: number }> {
-  if (!root.dist?.tarball) throw new Error(`No tarball URL found for ${name}@${root.version}.`);
+/** The parts of a repository's own package.json that decide how it loads and what it needs. */
+export interface SourceManifest extends Omit<NpmVersion, 'version' | 'dist'> {
+  name?: string;
+  main?: string;
+  exports?: unknown;
+}
+
+/** Packs unpublished source code, with its dependencies from npm. */
+export function packSource(name: string, version: string, files: TarFile[], manifest: SourceManifest) {
+  return buildPackage(name, { ...manifest, version }, files);
+}
+
+async function buildPackage(
+  name: string,
+  root: NpmVersion,
+  source?: TarFile[]
+): Promise<{ spec: RunnerPackageSpec; dependencies: number }> {
+  if (!source && !root.dist?.tarball) throw new Error(`No tarball URL found for ${name}@${root.version}.`);
   const dependencies = await resolveDependencies(root);
   const parts: BundlePart[] = await Promise.all(
-    [{ dir: '', pkg: root }, ...dependencies].map(async ({ dir, pkg }) => ({ dir, tarball: await downloadTarball(pkg.dist!.tarball!) }))
+    [{ dir: '', pkg: root }, ...dependencies].map(async ({ dir, pkg }) => ({
+      dir,
+      content: (pkg === root && source) || (await downloadTarball(pkg.dist!.tarball!)),
+    }))
   );
   const tarballBase64 = bundleNpmTarballs(parts).toString('base64');
   if (tarballBase64.length > MAX_BUNDLE_BASE64) throw new Error(`${name}@${root.version} is too large for the sandbox.`);
   return { spec: { name, version: root.version, tarballBase64 }, dependencies: dependencies.length };
 }
 
-export async function prepareNpmPackagesForRunner(
-  packageName: string,
-  requestedReportedVersion: string | null
-): Promise<{
+export interface PreparedPackages {
   reportedPackage: RunnerPackageSpec;
   latestPackage: RunnerPackageSpec | null;
   resolvedReportedVersion: string;
-  resolvedLatestVersion: string;
+  /** Null when there is nothing to compare with. */
+  resolvedLatestVersion: string | null;
   /** How many dependencies were packed with the reported version. */
   dependencyCount: number;
-}> {
+}
+
+export async function prepareNpmPackagesForRunner(
+  packageName: string,
+  requestedReportedVersion: string | null
+): Promise<PreparedPackages> {
   const meta = await fetchNpmMetadata(packageName);
   const latestVersion = meta['dist-tags']?.latest;
   if (!latestVersion || !meta.versions?.[latestVersion]) {
