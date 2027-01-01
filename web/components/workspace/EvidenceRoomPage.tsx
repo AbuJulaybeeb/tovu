@@ -12,6 +12,7 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { Investigation, VersionRunSummary } from '../../../shared/types.js';
+import { readFetch } from '../../auth.js';
 import { reviewInvestigation } from '../../actions.js';
 import { VerdictBadge } from '../VerdictBadge.js';
 import { copyToClipboard, mergeEvidencePayload, type EvidencePayload } from './helpers.js';
@@ -179,7 +180,7 @@ export const EvidenceRoomPage: React.FC<EvidenceRoomPageProps> = ({
     const controller = new AbortController();
     setEvidenceError(null);
     setLiveEvidence(null);
-    fetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`, {
+    readFetch(`/api/investigations/${encodeURIComponent(selectedId)}/evidence`, {
       signal: controller.signal,
     })
       .then(async (res) => {

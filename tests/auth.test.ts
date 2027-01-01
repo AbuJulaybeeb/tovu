@@ -84,9 +84,8 @@ describe('sign-in', () => {
     expect(() => clerkIssuer(`pk_test_${Buffer.from('evil.com/path$').toString('base64')}`)).toThrow();
   });
 
-  it('keeps reading public but refuses anonymous actions', async () => {
+  it('refuses anonymous actions', async () => {
     configure();
-    expect((await fetch(`${base}/api/investigations`)).status).toBe(200);
     expect((await investigate()).status).toBe(401);
     expect((await post('/api/investigations/TOVU-001/approve', {})).status).toBe(401);
     expect((await post('/api/investigations/TOVU-001/export', {})).status).toBe(401);
@@ -119,6 +118,44 @@ describe('sign-in', () => {
     vi.stubEnv('CLERK_PUBLISHABLE_KEY', '');
     vi.stubEnv('NODE_ENV', 'production');
     expect((await investigate()).status).toBe(503);
+  });
+});
+
+describe('privacy', () => {
+  const read = async (route: string, headers: Record<string, string> = {}) => {
+    const res = await fetch(base + route, { headers });
+    const text = route.endsWith('/events') ? '' : await res.text();
+    await res.body?.cancel().catch(() => {});
+    return { status: res.status, ids: text.includes('"investigations"') ? (JSON.parse(text).investigations as Array<{ id: string }>).map((i) => i.id) : [] };
+  };
+  const as = (token: string) => ({ authorization: `Bearer ${token}` });
+
+  it('shows each person only their own investigations', async () => {
+    configure();
+    vi.stubEnv('TOVU_OPERATOR_TOKEN', 'op-secret');
+    const [a, b] = [await session('user_a'), await session('user_b')];
+    const mine = (await investigate(a)).body.id;
+    const theirs = (await investigate('op-secret')).body.id;
+
+    expect((await read('/api/investigations', as(a))).ids).toEqual([mine]);
+    expect((await read('/api/investigations', as(b))).ids).toEqual([]);
+    expect((await read('/api/investigations')).ids).toEqual([]);
+    expect((await read('/api/investigations', as('op-secret'))).ids).toEqual(expect.arrayContaining([mine, theirs]));
+    for (const route of ['', '/events', '/evidence']) {
+      expect((await read(`/api/investigations/${mine}${route}`, as(a))).status, route).toBe(200);
+      expect((await read(`/api/investigations/${mine}${route}`, as(b))).status, route).toBe(404);
+      expect((await read(`/api/investigations/${mine}${route}`)).status, route).toBe(401);
+      expect((await read(`/api/investigations/${theirs}${route}`, as(a))).status, route).toBe(404);
+    }
+  });
+
+  it('starts a separate job when somebody else is already checking the same issue', async () => {
+    configure();
+    const issueUrl = 'https://github.com/acme/widget/issues/9999';
+    const ids = await Promise.all(
+      ['user_a', 'user_b'].map(async (u) => (await post('/api/investigations', { issueUrl }, await session(u))).body.id)
+    );
+    expect(new Set(ids).size).toBe(2);
   });
 });
 

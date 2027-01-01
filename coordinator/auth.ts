@@ -38,7 +38,7 @@ async function verifySession(token: string, publishableKey: string): Promise<str
   const { payload } = await jwtVerify(token, keys, {
     issuer,
     algorithms: ['RS256'],
-    clockTolerance: 5,
+    clockTolerance: 30,
     requiredClaims: ['sub', 'exp'],
   });
 
@@ -65,8 +65,20 @@ export function viewerOf(req: Request): Viewer {
   return viewer;
 }
 
+const bearer = (req: Request) => req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+
+/** Who is reading, or null when nobody is signed in. */
+export async function readerOf(req: Request): Promise<Viewer | null> {
+  const token = bearer(req);
+  if (token && isOperatorToken(token)) return { userId: 'operator', operator: true };
+  const publishableKey = getPublishableKey();
+  if (!publishableKey) return process.env.NODE_ENV === 'production' ? null : { userId: 'local-dev', operator: true };
+  if (!token) return null;
+  return verifySession(token, publishableKey).then((userId) => ({ userId, operator: false }), () => null);
+}
+
 export const requireSignIn: RequestHandler = async (req, res, next) => {
-  const token = req.headers.authorization?.match(/^Bearer (.+)$/)?.[1];
+  const token = bearer(req);
   if (token && isOperatorToken(token)) {
     viewers.set(req, { userId: 'operator', operator: true });
     return next();
@@ -83,11 +95,21 @@ export const requireSignIn: RequestHandler = async (req, res, next) => {
     return next();
   }
 
-  try {
-    if (!token) throw new Error('No session');
-    viewers.set(req, { userId: await verifySession(token, publishableKey), operator: false });
-  } catch {
+  if (!token) {
     res.status(401).json({ error: 'Sign in with Google or GitHub to do this.' });
+    return;
+  }
+  try {
+    viewers.set(req, { userId: await verifySession(token, publishableKey), operator: false });
+  } catch (err) {
+    const code = (err as { code?: string }).code ?? (err instanceof Error ? err.message : 'unknown');
+    console.warn(`[TOVU Auth] session refused: ${code}`);
+    // Clerk's keys could not be fetched: the session may be fine, so do not ask for a new sign-in.
+    if (!/^ERR_JW[TS]_|^ERR_JOSE_ALG|^ERR_JWKS_(?:NO|MULTIPLE)|^Unexpected origin|^Session is pending/.test(code)) {
+      res.status(503).json({ error: 'The sign-in service did not answer. Try again in a moment.' });
+      return;
+    }
+    res.status(401).json({ error: 'Your session has ended. Sign in again to do this.' });
     return;
   }
   next();

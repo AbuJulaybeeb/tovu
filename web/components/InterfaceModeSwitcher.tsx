@@ -2,8 +2,6 @@ import React from 'react';
 
 export type InterfaceMode = 'modern' | 'holiday';
 
-export const INTERFACE_MODE_STORAGE_KEY = 'tovu:interface-mode';
-
 interface InterfaceModeSwitcherProps {
   /** Active interface mode. */
   mode: InterfaceMode;

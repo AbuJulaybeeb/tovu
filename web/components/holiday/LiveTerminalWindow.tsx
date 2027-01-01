@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Terminal, WifiOff, Trash2, Activity, PlugZap } from 'lucide-react';
+import { EventStream } from '../../event-stream.js';
 import type { Investigation, InvestigationEvent, VersionRunSummary } from '../../../shared/types.js';
 
 export type ConnectionStatus = 'connecting' | 'connected' | 'reconnecting' | 'disconnected';
@@ -144,7 +145,7 @@ export function LiveTerminalWindow({
   );
   const [clearNonce, setClearNonce] = useState(0);
 
-  const sourceRef = useRef<EventSource | null>(null);
+  const sourceRef = useRef<EventStream | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   // Keep investigation in sync with shared App state.
@@ -173,18 +174,13 @@ export function LiveTerminalWindow({
     setCurrentPhase(null);
     setConnectionStatus('connecting');
 
-    if (typeof EventSource === 'undefined') {
-      setConnectionStatus('disconnected');
-      return;
-    }
-
-    const source = new EventSource(`/api/investigations/${encodeURIComponent(investigationId)}/events`);
+    const source = new EventStream(`/api/investigations/${encodeURIComponent(investigationId)}/events`);
     sourceRef.current = source;
 
     const handleOpen = () => setConnectionStatus('connected');
     const handleError = () => {
-      if (source.readyState === EventSource.CONNECTING) setConnectionStatus('reconnecting');
-      else if (source.readyState === EventSource.CLOSED) setConnectionStatus('disconnected');
+      if (source.readyState === EventStream.CONNECTING) setConnectionStatus('reconnecting');
+      else if (source.readyState === EventStream.CLOSED) setConnectionStatus('disconnected');
       else setConnectionStatus('reconnecting');
     };
 

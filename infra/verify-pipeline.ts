@@ -7,6 +7,7 @@
 import type { Investigation, InvestigationEvent, SandboxTelemetry } from '../shared/types.js';
 
 const base = process.env.COORDINATOR_URL!;
+const auth = { authorization: `Bearer ${process.env.TOVU_OPERATOR_TOKEN}` };
 const failures: string[] = [];
 const check = (name: string, ok: boolean, detail: unknown = '') => {
   console.log(`${ok ? 'PASS' : 'FAIL'}  ${name}${detail === '' ? '' : `  (${detail})`}`);
@@ -25,7 +26,7 @@ const post = async (path: string, body: unknown) => {
 async function follow(id: string, until: string[], timeoutMs = 60_000) {
   const statuses: string[] = [];
   const logs: InvestigationEvent[] = [];
-  const res = await fetch(`${base}/api/investigations/${id}/events`, { signal: AbortSignal.timeout(timeoutMs) });
+  const res = await fetch(`${base}/api/investigations/${id}/events`, { headers: auth, signal: AbortSignal.timeout(timeoutMs) });
   let buf = '';
   const chunks = res.body!.pipeThrough(new TextDecoderStream()) as unknown as AsyncIterable<string>;
   for await (const chunk of chunks) {

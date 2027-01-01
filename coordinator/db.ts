@@ -86,15 +86,17 @@ export function listInvestigations(): Investigation[] {
   return rows.map((r) => JSON.parse(r.data_json) as Investigation);
 }
 
-export function findActiveInvestigationByUrl(issueUrl: string): Investigation | null {
-  const row = db
+/** Every investigation whose code ran, and the newest confirmed cleanup, across all accounts. */
+export function runnerHistory(): { executed: number; lastCleanup: { checkpointId: string | null; at: string } | null } {
+  const ran = "json_extract(data_json, '$.reportedRuns') IS NOT NULL";
+  const { n } = db.prepare(`SELECT COUNT(*) AS n FROM investigations WHERE ${ran}`).get() as { n: number };
+  const last = db
     .prepare(
-      `SELECT data_json FROM investigations
-       WHERE issue_url = ? AND status IN ('QUEUED','ANALYSING','INSPECTING','PREPARING','EXECUTING','EVALUATING')
-       ORDER BY created_at DESC LIMIT 1`
+      `SELECT json_extract(data_json, '$.cleanupCheckpointId') AS checkpointId, updated_at AS at FROM investigations
+       WHERE ${ran} AND json_extract(data_json, '$.cleanupStatus') = 'CONFIRMED' ORDER BY updated_at DESC LIMIT 1`
     )
-    .get(issueUrl) as { data_json: string } | undefined;
-  return row ? (JSON.parse(row.data_json) as Investigation) : null;
+    .get() as { checkpointId: string | null; at: string } | undefined;
+  return { executed: n, lastCleanup: last ?? null };
 }
 
 export function appendEvent(

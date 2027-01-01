@@ -163,7 +163,7 @@ npm run build           # Production Vite bundle (dist/web)
 
 ### 3. Live Infrastructure & Fly.io Sprites (`jibril-raji-qasim`)
 
-- **Live demo (Coordinator Sprite):** https://tovu-coordinator-caix7.sprites.app/ runs the full system, with the four connectors and the isolated Runner Sprite. Sign in with GitHub or Google to start an investigation. Investigations are public, so do not paste anything private.
+- **Live demo (Coordinator Sprite):** https://tovu-coordinator-caix7.sprites.app/ runs the full system, with the four connectors and the isolated Runner Sprite. Sign in with GitHub or Google to start an investigation. You see only your own investigations.
 - **Preview copy (Fly Machine):** https://tovu-coordinator-api.fly.dev/ is built from `main` for looking at the interface. It is not a Sprite: it has no Sprites Connectors, runs tests in a child process on the same machine, and forgets its history when it sleeps. Everything described above happens on the two Sprites below.
 - **Coordinator Sprite:** `tovu-coordinator` (`jibril-raji-qasim`)
 - **Isolated Runner Sprite:** `tovu-runner-base` (Node `v26.10.0`; `v1` is the empty baseline, `infra/deploy-runner.sh` snapshots the current one)

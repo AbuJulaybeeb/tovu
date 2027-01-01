@@ -22,6 +22,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { authedFetch } from '../../auth.js';
+import { EventStream } from '../../event-stream.js';
 import type {
   CleanupStatus,
   Investigation,
@@ -768,8 +769,8 @@ export function InvestigationWindow({
   // belongs to Issue #16. Malformed frames are ignored and polling stays active.
   const selectedInvestigationId = selected?.id ?? null;
   useEffect(() => {
-    if (!selectedInvestigationId || typeof EventSource === 'undefined') return;
-    const source = new EventSource(
+    if (!selectedInvestigationId) return;
+    const source = new EventStream(
       `/api/investigations/${encodeURIComponent(selectedInvestigationId)}/events`
     );
     const handleState = (event: Event) => {

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { DuplicateMatch, Investigation } from '../shared/types.js';
 import { buildGatewayEndpoint, isValidGatewayUrl } from './gateway.js';
 
@@ -43,9 +44,16 @@ function cosineSimilarity(a: number[], b: number[]): number {
   return Number(Math.max(0, Math.min(1, dot)).toFixed(3));
 }
 
+/** Marks whose memory an entry is, without sending the account id to Pinecone. */
+export function ownerTag(userId: string): string {
+  return createHash('sha256').update(`tovu:${userId}`).digest('hex').slice(0, 24);
+}
+
+/** Searches one person's own history, or everyone's when `owner` is null. */
 export async function findPotentialDuplicates(
   current: Pick<Investigation, 'id' | 'repository' | 'issueNumber' | 'issueTitle' | 'issueBody'>,
-  existingInvestigations: Investigation[]
+  existingInvestigations: Investigation[],
+  owner: string | null = null
 ): Promise<DuplicateMatch[]> {
   const queryText = `${current.repository} ${current.issueTitle} ${current.issueBody.slice(0, 1200)}`;
   const queryVec = buildSemanticVector(queryText);
@@ -74,6 +82,7 @@ export async function findPotentialDuplicates(
           vector: queryVec,
           topK: 5,
           includeMetadata: true,
+          ...(owner ? { filter: { owner: { $eq: owner } } } : {}),
         }),
         signal: AbortSignal.timeout(8000),
       });
@@ -137,7 +146,7 @@ export async function findPotentialDuplicates(
   return matches.sort((a, b) => b.similarity - a.similarity).slice(0, 3);
 }
 
-export async function indexInvestigationInPinecone(inv: Investigation): Promise<void> {
+export async function indexInvestigationInPinecone(inv: Investigation, owner = ''): Promise<void> {
   const connectorUrl = isValidGatewayUrl(process.env.PINECONE_CONNECTOR_URL)
     ? process.env.PINECONE_CONNECTOR_URL!.trim()
     : '';
@@ -171,6 +180,7 @@ export async function indexInvestigationInPinecone(inv: Investigation): Promise<
               issueNumber: inv.issueNumber,
               title: inv.issueTitle,
               verdict: inv.verdict,
+              owner,
             },
           },
         ],

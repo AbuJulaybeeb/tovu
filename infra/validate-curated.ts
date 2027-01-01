@@ -19,7 +19,7 @@ for (const item of rows) {
   let inv = (await created.json()) as Investigation;
   if (!created.ok) throw new Error(JSON.stringify(inv));
   for (const end = Date.now() + 150_000; !DONE.includes(inv.status) && Date.now() < end; await new Promise((r) => setTimeout(r, 1000))) {
-    inv = (await (await fetch(`${base}/api/investigations/${inv.id}`)).json()) as Investigation;
+    inv = (await (await fetch(`${base}/api/investigations/${inv.id}`, { headers })).json()) as Investigation;
   }
   const fixed = inv.reportedRuns?.bugReproducedCount === 3 && inv.latestRuns?.passedWithoutBugCount === 3;
   const ok = inv.verdict === item.expectedVerdict && (item.expectedVerdict !== 'REPRODUCED' || fixed === item.expectedFixedInLatest);

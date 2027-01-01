@@ -1,31 +1,23 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { Investigation, InvestigationStatus, SandboxTelemetry } from '../shared/types.js';
 import { LandingPage } from './components/LandingPage.js';
-import { useAccountGate, useOnSignOut } from './auth.js';
+import { readFetch, useAccountGate, useOnSignOut } from './auth.js';
 import { CurveWorkspace } from './components/CurveWorkspace.js';
 import { HolidayDesktop } from './components/holiday/HolidayDesktop.js';
-import {
-  InterfaceModeSwitcher,
-  INTERFACE_MODE_STORAGE_KEY,
-  type InterfaceMode,
-} from './components/InterfaceModeSwitcher.js';
+import { InterfaceModeSwitcher, type InterfaceMode } from './components/InterfaceModeSwitcher.js';
+import { pathOf, routeOf, type Route } from './routes.js';
+import type { CurveSection } from './components/workspace/Sidebar.js';
 import './components/InterfaceTransition.css';
 
 const ACTIVE_STATUSES = new Set<InvestigationStatus>(['QUEUED', 'ANALYSING', 'INSPECTING', 'PREPARING', 'EXECUTING', 'EVALUATING']);
 
-function readStoredMode(): InterfaceMode {
-  try {
-    const stored = window.localStorage.getItem(INTERFACE_MODE_STORAGE_KEY);
-    return stored === 'holiday' || stored === 'modern' ? stored : 'modern';
-  } catch {
-    return 'modern';
-  }
-}
-
 export default function App() {
   const [darkMode, setDarkMode] = useState(false);
-  const [mode, setMode] = useState<InterfaceMode>(readStoredMode);
-  const [view, setView] = useState<'landing' | 'app'>('landing');
+  const [route, setRoute] = useState<Route>(() => routeOf(window.location.pathname));
+  const { mode, view, section } = route;
+  const go = useCallback((change: Partial<Route>) => setRoute((now) => ({ ...now, ...change })), []);
+  const setMode = useCallback((next: InterfaceMode) => go({ mode: next }), [go]);
+  const setSection = useCallback((next: CurveSection) => go({ section: next }), [go]);
   const [prefillUrl, setPrefillUrl] = useState<string | undefined>(undefined);
   const [telemetry, setTelemetry] = useState<SandboxTelemetry | null>(null);
   const [investigations, setInvestigations] = useState<Investigation[]>([]);
@@ -34,23 +26,35 @@ export default function App() {
     document.documentElement.classList.toggle('dark', darkMode);
   }, [darkMode]);
 
+  // The address bar follows the page, and Back and Forward change the page.
+  const firstPath = useRef(true);
   useEffect(() => {
-    try {
-      window.localStorage.setItem(INTERFACE_MODE_STORAGE_KEY, mode);
-    } catch {
-      // storage unavailable (private mode); mode still works for this session
+    const path = pathOf(route);
+    if (path !== window.location.pathname) {
+      window.history[firstPath.current ? 'replaceState' : 'pushState'](null, '', path);
     }
-  }, [mode]);
+    firstPath.current = false;
+  }, [route]);
+  useEffect(() => {
+    const onPop = () => setRoute(routeOf(window.location.pathname));
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+
+  const { requireAccount, waiting, signedIn, userId } = useAccountGate();
+  const reader = useRef(userId);
 
   // Single source of live state and polling for both interface modes.
   const fetchHealthAndList = useCallback(async () => {
+    const asked = reader.current;
     try {
       const [hRes, lRes] = await Promise.all([
         fetch('/api/health'),
-        fetch('/api/investigations'),
+        readFetch('/api/investigations'),
       ]);
       if (hRes.ok) setTelemetry((await hRes.json()) as SandboxTelemetry);
-      if (lRes.ok) {
+      // An answer for the previous account must not appear under the next one.
+      if (lRes.ok && asked === reader.current) {
         const data = (await lRes.json()) as { investigations: Investigation[] };
         setInvestigations(data.investigations);
       }
@@ -60,9 +64,12 @@ export default function App() {
     }
   }, []);
 
+  // Everyone has their own investigations, so start over whenever the account changes.
   useEffect(() => {
+    if (reader.current !== userId) setInvestigations([]);
+    reader.current = userId;
     void fetchHealthAndList();
-  }, [fetchHealthAndList]);
+  }, [fetchHealthAndList, userId]);
 
   // Views without a live log only learn of progress here, so look more often while a job runs.
   const running = investigations.some((i) => ACTIVE_STATUSES.has(i.status));
@@ -95,22 +102,25 @@ export default function App() {
     activeButton?.focus({ preventScroll: true });
   }, [mode]);
 
-  const { requireAccount, waiting } = useAccountGate();
   const handleLaunchApp = (url?: string) =>
     requireAccount(() => {
       setPrefillUrl(url);
-      setView('app');
+      go({ view: 'app', section: 'overview' });
       window.scrollTo({ top: 0 });
     });
 
   // The landing page belongs to Modern Curve, so leave Holiday as well.
   const returnToLanding = useCallback(() => {
     setPrefillUrl(undefined);
-    setView('landing');
-    setMode('modern');
+    go({ view: 'landing', mode: 'modern', section: 'overview' });
     window.scrollTo({ top: 0 });
-  }, []);
+  }, [go]);
   useOnSignOut(returnToLanding);
+
+  // A dashboard address opened by somebody who is signed out. Undefined means Clerk is still loading.
+  useEffect(() => {
+    if (signedIn === false && view === 'app') go({ view: 'landing' });
+  }, [signedIn, view, go]);
 
   const modeSwitcher = (
     <InterfaceModeSwitcher
@@ -145,8 +155,10 @@ export default function App() {
           />
         ) : (
           <CurveWorkspace
+            section={section}
+            onSection={setSection}
             onBackToLanding={() => {
-              setView('landing');
+              go({ view: 'landing' });
               window.scrollTo({ top: 0 });
             }}
             telemetry={telemetry}

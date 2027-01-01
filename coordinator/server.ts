@@ -5,10 +5,9 @@ import express, { type RequestHandler } from 'express';
 import cors from 'cors';
 import { z } from 'zod';
 import {
-  findActiveInvestigationByUrl,
   getEvents,
   getInvestigation,
-  listInvestigations,
+  runnerHistory,
   saveInvestigation,
 } from './db.js';
 import {
@@ -16,9 +15,11 @@ import {
   createAndStartInvestigation,
   sseBus,
 } from './orchestrator.js';
-import { getPublishableKey, requireSignIn, viewerOf } from './auth.js';
+import { getPublishableKey, readerOf, requireSignIn, viewerOf } from './auth.js';
 import {
+  activeInvestigationOf,
   assignSubmission,
+  investigationsOf,
   mayManage,
   releaseSubmission,
   reserveSubmission,
@@ -69,19 +70,16 @@ export function createCoordinatorApp() {
       : { ok: true, networkBlocked: true, envKeysCount: 0 };
 
     // Counted here because a restored Runner starts over with no history.
-    const executed = listInvestigations().filter((i) => i.reportedRuns);
-    const lastCleaned = executed
-      .filter((i) => i.cleanupStatus === 'CONFIRMED')
-      .reduce<Investigation | null>((a, b) => (a && a.updatedAt > b.updatedAt ? a : b), null);
+    const { executed, lastCleanup } = runnerHistory();
 
     const telemetry: SandboxTelemetry = {
       coordinatorOnline: true,
       runnerOnline: Boolean(runnerHealth?.ok),
       runnerNetworkBlocked: Boolean(runnerHealth?.networkBlocked),
       runnerEnvKeysCount: runnerHealth?.envKeysCount ?? 0,
-      lastCheckpointId: lastCleaned?.cleanupCheckpointId ?? null,
-      lastCleanupAt: lastCleaned?.updatedAt ?? null,
-      totalRunsCompleted: executed.length,
+      lastCheckpointId: lastCleanup?.checkpointId ?? null,
+      lastCleanupAt: lastCleanup?.at ?? null,
+      totalRunsCompleted: executed,
       connectors: {
         github: getGitHubConnectorMode(),
         ai: getAiConnectorMode(),
@@ -93,7 +91,6 @@ export function createCoordinatorApp() {
     res.json(telemetry);
   });
 
-  // Reading is public. Everything that spends credit or acts on a report needs an account.
   app.get('/api/config', (_req, res) => {
     res.json({ clerkPublishableKey: getPublishableKey() });
   });
@@ -113,16 +110,17 @@ export function createCoordinatorApp() {
 
     try {
       const canonical = parseGitHubIssueUrl(parsed.data.issueUrl);
-      const existingActive = findActiveInvestigationByUrl(canonical.canonicalUrl);
+      const viewer = viewerOf(req);
+      const existingActive = activeInvestigationOf(viewer, canonical.canonicalUrl);
       if (existingActive) {
         res.status(200).json(existingActive);
         return;
       }
 
-      const reservation = reserveSubmission(viewerOf(req));
+      const reservation = reserveSubmission(viewer);
       let inv: Investigation;
       try {
-        inv = await createAndStartInvestigation(parsed.data);
+        inv = await createAndStartInvestigation(parsed.data, viewer);
       } catch (err) {
         releaseSubmission(reservation);
         throw err;
@@ -137,12 +135,23 @@ export function createCoordinatorApp() {
   });
 
   // 2. GET /api/investigations
-  app.get('/api/investigations', (_req, res) => {
-    res.json({ investigations: listInvestigations() });
+  app.get('/api/investigations', async (req, res) => {
+    const viewer = await readerOf(req);
+    res.setHeader('Cache-Control', 'private, no-store');
+    res.json({ investigations: viewer ? investigationsOf(viewer) : [] });
   });
 
+  /** An investigation is private to the person who started it, and to operators. */
+  const requireReader: RequestHandler<{ id: string }> = async (req, res, next) => {
+    const viewer = await readerOf(req as never);
+    res.setHeader('Cache-Control', 'private, no-store');
+    if (viewer && mayManage(viewer, req.params.id)) return next();
+    if (viewer) res.status(404).json({ error: `Investigation ${req.params.id} not found` });
+    else res.status(401).json({ error: 'Sign in to see your investigations.' });
+  };
+
   // 3. GET /api/investigations/:id
-  app.get('/api/investigations/:id', (req, res) => {
+  app.get('/api/investigations/:id', requireReader, (req, res) => {
     const inv = getInvestigation(req.params.id);
     if (!inv) {
       res.status(404).json({ error: `Investigation ${req.params.id} not found` });
@@ -152,7 +161,7 @@ export function createCoordinatorApp() {
   });
 
   // 4. GET /api/investigations/:id/events (SSE live stream)
-  app.get('/api/investigations/:id/events', (req, res) => {
+  app.get('/api/investigations/:id/events', requireReader, (req, res) => {
     const id = req.params.id;
     const inv = getInvestigation(id);
     if (!inv) {
@@ -161,7 +170,7 @@ export function createCoordinatorApp() {
     }
 
     res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
+    res.setHeader('Cache-Control', 'private, no-cache');
     res.setHeader('Connection', 'keep-alive');
     res.flushHeaders();
 
@@ -194,7 +203,7 @@ export function createCoordinatorApp() {
   });
 
   // 5. GET /api/investigations/:id/evidence
-  app.get('/api/investigations/:id/evidence', (req, res) => {
+  app.get('/api/investigations/:id/evidence', requireReader, (req, res) => {
     const inv = getInvestigation(req.params.id);
     if (!inv) {
       res.status(404).json({ error: `Investigation ${req.params.id} not found` });

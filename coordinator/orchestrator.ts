@@ -8,17 +8,18 @@ import type {
 import {
   appendEvent,
   getInvestigation,
-  listInvestigations,
   nextInvestigationId,
   saveInvestigation,
 } from './db.js';
 import { fetchGitHubIssue, parseGitHubIssueUrl } from '../connectors/github.js';
 import { latestReleaseAt, prepareNpmPackagesForRunner } from '../connectors/npm.js';
-import { findPotentialDuplicates, indexInvestigationInPinecone } from '../connectors/pinecone.js';
+import { findPotentialDuplicates, indexInvestigationInPinecone, ownerTag } from '../connectors/pinecone.js';
 import { analyzeGitHubIssue } from './analyzer.js';
 import { inspectContentForSecurity } from './security.js';
 import { buildPoliteMaintainerReply, evaluateDeterministicVerdict } from './verdict.js';
 import { resolveRunnerUrl, RunnerClient } from './runner-client.js';
+import { investigationsOf, ownerOf } from './usage.js';
+import type { Viewer } from './auth.js';
 import { executeRunnerJob } from '../runner/sandbox.js';
 
 export const sseBus = new EventEmitter();
@@ -52,7 +53,8 @@ export interface CreateInvestigationInput {
 }
 
 export async function createAndStartInvestigation(
-  input: CreateInvestigationInput
+  input: CreateInvestigationInput,
+  viewer: Viewer
 ): Promise<Investigation> {
   const parsed = parseGitHubIssueUrl(input.issueUrl);
   const id = nextInvestigationId();
@@ -97,18 +99,19 @@ export async function createAndStartInvestigation(
 
   // On Vercel serverless, await pipeline inside the request lifecycle so the function doesn't freeze before completion
   if (process.env.VERCEL) {
-    await runPreExecutionPipeline(id, input);
+    await runPreExecutionPipeline(id, input, viewer);
     return getInvestigation(id) || inv;
   }
 
   // On persistent servers (local / Fly.io Sprite), run asynchronously so SSE streams live telemetry immediately
-  void runPreExecutionPipeline(id, input);
+  void runPreExecutionPipeline(id, input, viewer);
   return inv;
 }
 
 async function runPreExecutionPipeline(
   id: string,
-  input: CreateInvestigationInput
+  input: CreateInvestigationInput,
+  viewer: Viewer
 ): Promise<void> {
   const startedAt = Date.now();
   const inv = getInvestigation(id);
@@ -137,7 +140,7 @@ async function runPreExecutionPipeline(
     );
 
     // Check semantic duplicate memory (Pinecone or local cosine)
-    const duplicates = await findPotentialDuplicates(inv, listInvestigations());
+    const duplicates = await findPotentialDuplicates(inv, investigationsOf(viewer), viewer.operator ? null : ownerTag(viewer.userId));
     if (duplicates.length > 0) {
       inv.potentialDuplicates = duplicates;
       emitEvent(
@@ -450,7 +453,7 @@ async function runApprovedInvestigation(id: string, startedAt: number): Promise<
     );
 
     // Index in Pinecone memory if configured
-    void indexInvestigationInPinecone(inv);
+    void indexInvestigationInPinecone(inv, ownerTag(ownerOf(id)));
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     inv.status = 'EXECUTION_FAILED';

@@ -25,6 +25,7 @@ import {
   UploadCloud,
   WifiOff,
 } from 'lucide-react';
+import { EventStream } from '../event-stream.js';
 import type {
   Investigation,
   InvestigationEvent,
@@ -53,6 +54,9 @@ const ReportsPage = lazy(() =>
 );
 
 interface CurveWorkspaceProps {
+  /** The open page, which App.tsx keeps in the address bar. */
+  section: CurveSection;
+  onSection: (section: CurveSection) => void;
   onBackToLanding: () => void;
   telemetry: SandboxTelemetry | null;
   investigations: Investigation[];
@@ -157,6 +161,8 @@ function VersionMatrixCard({
 }
 
 export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
+  section,
+  onSection: setSection,
   onBackToLanding,
   telemetry,
   investigations,
@@ -169,7 +175,6 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
   sidebarModeSwitcher,
   onHolidayMode,
 }) => {
-  const [section, setSection] = useState<CurveSection>('overview');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [expandedId, setExpandedId] = useState<string | null>(investigations[0]?.id ?? null);
   const [events, setEvents] = useState<InvestigationEvent[]>([]);
@@ -205,7 +210,7 @@ export const CurveWorkspace: React.FC<CurveWorkspaceProps> = ({
       return;
     }
     setEvents([]);
-    const es = new EventSource(`/api/investigations/${encodeURIComponent(expandedId)}/events`);
+    const es = new EventStream(`/api/investigations/${encodeURIComponent(expandedId)}/events`);
     es.addEventListener('log', (e) => {
       try {
         const evt = JSON.parse((e as MessageEvent).data) as InvestigationEvent;

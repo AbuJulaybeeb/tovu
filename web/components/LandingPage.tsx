@@ -149,15 +149,17 @@ const CODE_TABS = [
   {
     id: 'api',
     label: 'Public API',
-    code: `# Reading is open to everyone. Starting a run needs an account.
+    code: `# The health check is open to everyone
 curl ${window.location.origin}/api/health
-curl ${window.location.origin}/api/investigations
+
+# Investigations are private: send your session token
+curl -H "Authorization: Bearer $TOKEN" ${window.location.origin}/api/investigations
 
 # Evidence and Markdown report of one investigation
-curl ${window.location.origin}/api/investigations/INV-ID/evidence
+curl -H "Authorization: Bearer $TOKEN" ${window.location.origin}/api/investigations/INV-ID/evidence
 
 # Follow its log live (server-sent events)
-curl -N ${window.location.origin}/api/investigations/INV-ID/events`,
+curl -N -H "Authorization: Bearer $TOKEN" ${window.location.origin}/api/investigations/INV-ID/events`,
   },
   {
     id: 'guard',
