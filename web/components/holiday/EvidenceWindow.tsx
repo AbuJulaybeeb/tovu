@@ -43,11 +43,10 @@ function AttemptRow({ attempt }: { attempt: RunAttempt }) {
       <summary className="holiday-run__summary">
         <span>Run {attempt.attempt}</span>
         <span className={`retro-badge${attempt.matchedBugSignature ? ' retro-badge--success' : ''}`}>
-          {attempt.timedOut ? 'TIMED OUT' : attempt.matchedBugSignature ? 'BUG SEEN' : `EXIT ${attempt.exitCode ?? '—'}`}
+          {attempt.timedOut ? 'TIMED OUT' : attempt.matchedBugSignature ? 'BUG SEEN' : attempt.exitCode === 0 ? 'NO BUG' : 'ERROR'}
         </span>
         <span className="holiday-run__meta">
-          {attempt.durationMs}ms
-          {attempt.networkBlockedAttempts > 0 ? ` · ${attempt.networkBlockedAttempts} network blocked` : ''}
+          exit {attempt.exitCode ?? '—'} · {attempt.durationMs}ms · {attempt.networkBlockedAttempts} network blocked
         </span>
       </summary>
       <pre className="holiday-output">{output || 'No output.'}</pre>

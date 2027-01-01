@@ -275,6 +275,13 @@ function MascotCompanion({ investigations }: { investigations: Investigation[] }
    HolidayDesktop
    -------------------------------------------------------------------------- */
 
+/** Below 900px windows are stacked in one column, so an opened one can be off screen. */
+function revealWindow(host: HTMLElement | null | undefined): void {
+  if (!host) return;
+  host.focus({ preventScroll: true });
+  if (window.matchMedia('(max-width: 900px)').matches) host.scrollIntoView({ block: 'start' });
+}
+
 export function HolidayDesktop({
   investigations,
   telemetry,
@@ -474,10 +481,7 @@ export function HolidayDesktop({
 
       // Move keyboard focus into the opened window.
       window.setTimeout(() => {
-        const host = windowHostRefs.current[id];
-        host?.focus({ preventScroll: true });
-        // Below 900px windows sit under the icons instead of over them, so go to the opened one.
-        if (host && getComputedStyle(host).position === 'static') host.scrollIntoView({ block: 'start' });
+        revealWindow(windowHostRefs.current[id]);
       }, 30);
     },
     []
@@ -535,15 +539,13 @@ export function HolidayDesktop({
     (id: HolidayDesktopAppId) => {
       const win = windows[id];
       if (!win) return;
-      if (win.minimized) {
-        focusWindow(id);
-        window.setTimeout(() => {
-          windowHostRefs.current[id]?.focus({ preventScroll: true });
-        }, 30);
-      } else if (activeId === id) {
+      if (!win.minimized && activeId === id) {
         minimizeWindow(id);
       } else {
         focusWindow(id);
+        window.setTimeout(() => {
+          revealWindow(windowHostRefs.current[id]);
+        }, 30);
       }
     },
     [activeId, focusWindow, minimizeWindow, windows]
